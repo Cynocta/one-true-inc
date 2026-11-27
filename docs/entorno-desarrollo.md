@@ -41,6 +41,12 @@ En el panel de Wompi, **Desarrolladores**, ambiente de **pruebas**:
 2. Crea el grupo **"OneTrue · Alertas"** y agrega el bot y al equipo de Cynocta.
 3. Id del grupo: escribe algo en el grupo y abre `https://api.telegram.org/bot<TOKEN>/getUpdates`; el `chat.id` es un número negativo.
 
+### 3b. Resend (correos)
+1. Crea la cuenta en resend.com (con el correo de Cynocta).
+2. **Domains → Add domain** → `onetrueinc.com`. Como el dominio está en Cloudflare, Resend ofrece configurar los registros DNS (DKIM, SPF y MX de rebote) con un clic; si no, se copian a mano en Cloudflare → DNS. Esperar a que diga **Verified**.
+3. **API Keys → Create** con permiso *Sending access*, solo para ese dominio. Es el secreto `RESEND_API_KEY`.
+4. En `wrangler.jsonc` (pruebas): `MAIL_REDIRECT_TO` = el buzón del equipo que recibirá **todos** los correos de pruebas (así nunca le llega nada a un cliente real), `ONETRUE_SALES_EMAIL` y `MAIL_REPLY_TO` si aplica.
+
 ### 4. Valores públicos en el repo
 En `wrangler.jsonc` (rama `develop`) van los valores que **no son secretos**:
 - `SUPABASE_URL` = URL del proyecto de pruebas
@@ -70,6 +76,10 @@ npx wrangler secret put WOMPI_EVENTS_SECRET
 
 ```bash
 npx wrangler secret put WOMPI_PRIVATE_KEY
+```
+
+```bash
+npx wrangler secret put RESEND_API_KEY
 ```
 
 ```bash
@@ -123,6 +133,7 @@ Comprobación: `https://pruebas.onetrueinc.com/api/health` debe decir `{"ok":tru
 | Reserva vencida | Esperar 15 min con el pedido reservado | No deja pagar; las unidades se liberan |
 | Despacho | Panel → Pedidos → preparar → enviar con guía → entregar | Historial con quién hizo cada paso |
 | Alertas | Panel → Alertas, y el grupo de Telegram | Llegan marcadas "pruebas" |
+| Correos | Pagar un pedido y marcarlo enviado | Al buzón de pruebas: confirmación, aviso de venta y "va en camino", con el asunto `[PRUEBAS → correo original]` |
 
 > Los datos de prueba de Wompi pueden cambiar: confirmarlos en docs.wompi.co.
 

@@ -33,6 +33,7 @@
  */
 import { adminRoute } from "./admin";
 import { clean, json, rpc, sha256 } from "./lib";
+import { afterPayment, retryMails } from "./mail";
 import { dbAlertCode, notify, notifyPaymentAlerts, supabaseHeaders } from "./ops";
 
 declare global {
@@ -169,6 +170,7 @@ async function reconcile(env: Env): Promise<void> {
       }
       const res = (await r.json()) as { id?: string; number?: string; status?: string; changed?: boolean; alerts?: string[] };
       await notifyPaymentAlerts(env, res, "conciliación");
+      await afterPayment(env, res);
       // El pago quedó registrado por la conciliación: el webhook no llegó (o llegó tarde)
       if (res.changed && res.status === "paid" && ref.status !== "paid") {
         await notify(env, { code: "payment.reconciled", order: { id: res.id, number: res.number }, data: { referencia: ref.reference } });
@@ -196,6 +198,9 @@ async function cron(env: Env): Promise<void> {
 
     // Conciliación: pedidos con intento de pago cuyo resultado no llegó por webhook
     await reconcile(env);
+
+    // Correos que fallaron o quedaron colgados
+    await retryMails(env);
 
     // Latido para Uptime Kuma: si deja de llegar, Kuma avisa que el cron murió
     if (env.ALERT_HEARTBEAT_URL) await fetch(env.ALERT_HEARTBEAT_URL, { signal: AbortSignal.timeout(5000) }).catch(() => {});
@@ -266,7 +271,9 @@ async function wompiWebhook(req: Request, env: Env): Promise<Response> {
     await notify(env, { code: dbAlertCode(r.status), key: "confirm_payment", message: `webhook → confirm_payment ${r.status} ${err.message ?? ""}`, data: { referencia: String(ev.data?.transaction?.reference ?? "?") } });
     return json({ error: "retry" }, 500);
   }
-  await notifyPaymentAlerts(env, (await r.json()) as { alerts?: string[]; id?: string; number?: string }, "webhook");
+  const applied = (await r.json()) as { alerts?: string[]; id?: string; number?: string; kind?: string; status?: string; changed?: boolean };
+  await notifyPaymentAlerts(env, applied, "webhook");
+  await afterPayment(env, applied);
   return json({ ok: true });
 }
 
@@ -467,8 +474,9 @@ async function verifyTransaction(env: Env, tx: string, orderId: string | null): 
     }
     return null;
   }
-  const res = (await r.json()) as { alerts?: string[]; id?: string; number?: string };
+  const res = (await r.json()) as { alerts?: string[]; id?: string; number?: string; kind?: string; status?: string; changed?: boolean };
   await notifyPaymentAlerts(env, res, "verificación");
+  await afterPayment(env, res);
   return res;
 }
 

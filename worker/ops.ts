@@ -48,6 +48,7 @@ const CATALOG: Record<string, { level: Level; title: string; action: string }> =
   "auth.new_ip_login": { level: "warning", title: "Inicio de sesión desde una conexión nueva", action: "Confirmar con la persona que fue ella." },
   "auth.password_changed": { level: "warning", title: "Cambio de contraseña en el panel", action: "Confirmar con la persona que fue ella." },
   "auth.staff_changed": { level: "warning", title: "Cambio en el personal del panel", action: "Revisar en Personal que el cambio sea correcto." },
+  "mail.failed": { level: "warning", title: "No se pudo enviar un correo", action: "Se reintenta solo (hasta 5 veces). Si sigue: revisar RESEND_API_KEY, el dominio verificado en Resend y MAIL_FROM." },
   "cron.failed": { level: "warning", title: "Falló la tarea programada", action: "Las reservas vencidas no se están liberando. Revisar registros del Worker." },
 };
 

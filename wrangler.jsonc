@@ -23,11 +23,20 @@
     // Llave publicable de Supabase (sb_publishable_… o la anon del VPS): la usa el login del panel.
     "SUPABASE_PUBLISHABLE_KEY": "",
     // Nombre del ambiente en las alertas de Telegram (docs/monitoreo.md)
-    "ALERT_ENV": "pruebas"
+    "ALERT_ENV": "pruebas",
+    // Correos (Resend, worker/mail.ts). El dominio debe estar verificado en Resend.
+    "SITE_URL": "https://pruebas.onetrueinc.com",
+    "MAIL_FROM": "One True <pedidos@onetrueinc.com>",
+    "MAIL_REPLY_TO": "",
+    // Quién recibe el aviso de cada venta (correo de One True). Vacío = no se envía el aviso.
+    "ONETRUE_SALES_EMAIL": "",
+    // PRUEBAS: TODO correo se redirige a este buzón (nunca a clientes reales). Vacío en producción.
+    "MAIL_REDIRECT_TO": ""
   },
   // Secretos (npx wrangler secret put NOMBRE): SUPABASE_SECRET_KEY (obligatorio para /api/*),
   // WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET, ALERT_TELEGRAM_TOKEN, ALERT_TELEGRAM_CHAT,
-  // ADMIN_SESSION_SECRET (panel; 32 bytes aleatorios en base64). Ver docs/panel-seguridad.md.
+  // ADMIN_SESSION_SECRET (panel; 32 bytes aleatorios en base64), WOMPI_PRIVATE_KEY (conciliación),
+  // RESEND_API_KEY (correos). Ver docs/entorno-desarrollo.md.
   // Opcional: ALERT_HEARTBEAT_URL (latido para Uptime Kuma).
   // Vence reservas y libera sillas cada 5 minutos.
   "triggers": { "crons": ["*/5 * * * *"] },

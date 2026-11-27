@@ -136,7 +136,7 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
   4. Aplicar con `confirm_payment` (ya existe desde la etapa 2, común a tienda y boletería, `p_source = 'webhook'`).
   5. `DECLINED` / `ERROR` → el pedido sigue reservado hasta que venza, para poder reintentar; al vencer se libera el stock (decidido en la etapa 2).
   6. Responder 200 rápido (Wompi reintenta si no recibe 200).
-- [ ] Correo de confirmación al cliente (número de pedido, productos, talla, envío) y aviso a One True (correo o WhatsApp) por cada venta.
+- [x] Correo de confirmación al cliente y aviso de venta a One True con **Resend** (`worker/mail.ts`, plantillas en `emails/pedido.ts`), más "va en camino" al despachar. Un solo envío por pedido y tipo aunque el pago llegue por varios caminos; reintentos desde el cron. Probado con Resend simulado (15/15, más el modo pruebas).
 - [ ] Configurar en el panel de Wompi la URL de eventos de sandbox: `https://onetrue-develop.<cuenta>.workers.dev/api/wompi/webhook`, y cargar `npx wrangler secret put WOMPI_EVENTS_SECRET`.
 - [x] Alertas al equipo por Telegram (fallas, monto, cobro doble, pagos tardíos o pendientes): ver `docs/monitoreo.md`.
 

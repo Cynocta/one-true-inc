@@ -33,6 +33,7 @@
  * Secreto: ADMIN_SESSION_SECRET (32+ bytes aleatorios en base64; cifra la cookie del paso TOTP)
  */
 import { json, rpc, sha256 } from "./lib";
+import { sendOrderMail } from "./mail";
 import { notify, supabaseHeaders } from "./ops";
 
 declare global {
@@ -317,9 +318,12 @@ async function shopRoute(req: Request, path: string, url: URL, env: Env): Promis
     if (order[2] === "fulfillment" && m === "POST") {
       const b = await readJson<{ status?: string; carrier?: string; tracking?: string; note?: string }>(req);
       if (!FULFILL.includes(String(b?.status))) return deny(422, "transition");
-      return call(req, env, "admin_shop_fulfill", {
+      const res = await call(req, env, "admin_shop_fulfill", {
         p_id: order[1], p_status: b!.status, p_carrier: str(b?.carrier, 60), p_tracking: str(b?.tracking, 80), p_note: str(b?.note, 500),
       });
+      // Enviado con guía → correo al comprador (una sola vez por pedido)
+      if (res.ok && b!.status === "shipped") await sendOrderMail(env, order[1], "order_shipped");
+      return res;
     }
     if (order[2] === "resolve" && m === "POST") {
       const b = await readJson<{ note?: string }>(req);

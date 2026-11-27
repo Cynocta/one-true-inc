@@ -68,7 +68,7 @@ Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo l
 - [ ] **Wompi sandbox de punta a punta**: llaves, URL de eventos, tarjeta, PSE, Nequi, webhook, pestaña cerrada, reserva vencida. Corregir lo que salga.
 - [x] **Conciliación** (etapa 4): cron que consulta en Wompi por referencia los pagos sin resultado. *Hecho; falta probar con llaves reales.*
 - [x] **Devoluciones**: anulación desde Wompi automática y registro manual desde el panel (→ `refunded`, stock de vuelta). *Mateo: pulir el formulario en el detalle del pedido.*
-- [ ] **Envío de correos**: elegir proveedor (Cloudflare Email o Resend) y conectar las plantillas que haga Mateo (confirmación al comprador, aviso de envío con guía, aviso de venta a One True).
+- [x] **Envío de correos con Resend** (`worker/mail.ts`, `0009_correos.sql`): confirmación al pagar, aviso de venta a One True y "va en camino" al marcar enviado; sin duplicados, reintentos y alerta si falla; en pruebas todo va a un buzón (`MAIL_REDIRECT_TO`). *Falta: cuenta de Resend y dominio verificado.*
 - [ ] Ajustar envío y preventa cuando One True decida (hoy 15.000 COP y cupo 30, provisionales).
 - [ ] **Salida a producción**: Supabase de producción, llaves `pub_prod_…`, URL de eventos de producción, Worker en `onetrueinc.com`, compra real de bajo valor y devolución.
 
@@ -85,7 +85,7 @@ Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo l
 - [ ] **Tabla de medidas** en el producto y fotos con fondo uniforme.
 - [ ] Estados vacíos, de carga y de error; revisión en celular; accesibilidad (foco, teclado, contraste); textos en inglés (`src/components/shop/copy.ts`).
 - [ ] **Páginas legales con contenido**: términos, envíos, cambios y devoluciones (derecho de retracto, Ley 1480), privacidad (Ley 1581). Van como contenido estático en `src/data/` y se enlazan desde el pie de página, que hoy apunta a `#`. Los textos los valida One True.
-- [ ] **Plantillas de correo** en HTML (carpeta `emails/`): confirmación del pedido, pedido enviado (con transportadora y guía), aviso de venta para One True. Deben verse bien en Gmail y Outlook en celular. Diego las conecta al envío.
+- [ ] **Diseño de los correos** en `emails/pedido.ts`: ya existen versiones básicas y funcionando de la confirmación, el "va en camino" y el aviso de venta. Hay que darles el diseño de marca (logo, tipografía, colores) sin romper las reglas del archivo: estilos en línea, ancho 600 px, `esc()` en todo dato. `npm run emails:preview` genera vistas en `emails/.preview/` para revisarlas. Probar en Gmail y Outlook en celular.
 - [ ] **Diseño del panel**: login y TOTP, Pedidos (tabla, filtros, detalle), Inventario, Alertas, Personal. El encabezado del panel no debe mostrar el evento de boletería en las secciones de tienda, y el panel debe servir en celular para despachar.
 - [ ] **Resumen de la tienda en el panel** (solo admin): ventas por día, por producto y por talla, medio de pago y total para liquidar la participación de Cynocta. Se arma con la API de exportar que ya existe; si hace falta un dato que no trae, pedírselo a Diego.
 - [ ] **Pruebas de punta a punta con Playwright** (en `e2e/`): catálogo → producto → carrito → checkout → resultado, más agotados, preventa llena y reserva vencida. Que corran contra `pruebas.onetrueinc.com`.
