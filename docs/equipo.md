@@ -59,12 +59,12 @@ Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo l
 | Pedir y organizar el contenido de One True | Medidas, fotos, textos, reglas de envío |
 | Resumen de ventas de la tienda en el panel | Usa la API que ya existe (exportar) |
 | Analítica, SEO, sitemap | Todo es front |
-| Bot y grupo de Telegram | Se crean en la app; el token se pasa a Diego por el gestor de contraseñas |
 
 ### 3.1 Diego — Wompi e integración (enfocado)
 
 **Para abrir la tienda**
 - [ ] Montar el entorno de pruebas: proyecto Supabase `onetrue-pruebas`, secretos del Worker, primer despliegue y primer owner ([guía](entorno-desarrollo.md)).
+- [ ] **Telegram**: crear el bot (@BotFather) y el grupo "OneTrue · Alertas" con el equipo de Cynocta; cargar token e id del grupo como secretos del Worker.
 - [ ] **Wompi sandbox de punta a punta**: llaves, URL de eventos, tarjeta, PSE, Nequi, webhook, pestaña cerrada, reserva vencida. Corregir lo que salga.
 - [ ] **Conciliación** (etapa 4): cron que consulta en Wompi los pedidos pendientes por referencia, por si se perdió un webhook.
 - [ ] **Devoluciones**: registrar en el pedido las anulaciones y devoluciones hechas en Wompi (→ `refunded`, stock de vuelta).
@@ -91,7 +91,6 @@ Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo l
 - [ ] **Pruebas de punta a punta con Playwright** (en `e2e/`): catálogo → producto → carrito → checkout → resultado, más agotados, preventa llena y reserva vencida. Que corran contra `pruebas.onetrueinc.com`.
 - [ ] **Probar en sandbox** cuando el entorno esté arriba: correr la lista de [entorno-desarrollo.md](entorno-desarrollo.md#lista-de-pruebas-de-pagos-sandbox) y reportar en un issue lo que falle.
 - [ ] SEO e imágenes OG de tienda y productos, `sitemap.xml` y `robots.txt`; analítica sin cookies (Cloudflare Web Analytics).
-- [ ] **Telegram**: crear el bot (@BotFather) y el grupo "OneTrue · Alertas" con el equipo; pasar token e id a Diego por el gestor de contraseñas.
 - [ ] **Contenido con One True**: ser el punto de contacto para medidas, fotos, stock por talla, textos legales, reglas de envío y preventa, y quién despacha. Llevar la lista en un issue.
 
 **Después**
