@@ -58,7 +58,9 @@ jobs:
           NEXT_PUBLIC_SHOP: "on"
           NEXT_PUBLIC_CHECKOUT_MODE: live
       # Que ningún buscador indexe el entorno de pruebas
-      - run: printf '\n/*\n  X-Robots-Tag: noindex, nofollow\n' >> out/_headers
+      - name: noindex en el entorno de pruebas
+        run: |
+          printf '\n/*\n  X-Robots-Tag: noindex, nofollow\n' >> out/_headers
       - name: Desplegar a Cloudflare (Worker onetrue-develop)
         uses: cloudflare/wrangler-action@v3
         with:
