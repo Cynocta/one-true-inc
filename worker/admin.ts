@@ -9,6 +9,14 @@
  *  GET   /api/admin/staff         personal (admin u owner)
  *  POST  /api/admin/staff         invitar: crea el usuario en Supabase Auth con contraseña temporal
  *  PATCH /api/admin/staff/:id     rol, activar/desactivar, reiniciar TOTP
+ *  GET   /api/admin/shop/orders?filter=&q=&page=      pedidos de la tienda (ops+)
+ *  GET   /api/admin/shop/orders/:id                   detalle con datos del comprador (ops+, bitácora)
+ *  POST  /api/admin/shop/orders/:id/fulfillment       despacho: preparing | shipped | delivered | returned
+ *  POST  /api/admin/shop/orders/:id/resolve           cerrar revisión con nota (admin+)
+ *  GET   /api/admin/shop/export                       pedidos pagados para Excel (admin+, bitácora)
+ *  GET   /api/admin/shop/inventory                    stock por talla y preventa (readonly+)
+ *  PATCH /api/admin/shop/inventory/:sku               fijar stock (ops+) o cupo de preventa (admin+)
+ *  GET   /api/admin/alerts[?all=1]  ·  POST /api/admin/alerts/:id/resolve   (admin+)
  *
  * Seguridad:
  *  - Supabase Auth verifica contraseña y TOTP; sus tokens NUNCA llegan al navegador. Entre la contraseña
@@ -43,7 +51,11 @@ const ROLES = ["owner", "admin", "ops", "door", "readonly"];
 
 const ERRORS: Record<string, number> = {
   unauthorized: 401, forbidden: 403, locked: 429, mfa_required: 403, self: 409, last_owner: 409, not_found: 404, name: 422,
+  not_paid: 409, in_review: 409, transition: 409, tracking: 422, note: 422, not_in_review: 409, stock: 422, below_taken: 409,
 };
+const FULFILL = ["unfulfilled", "preparing", "shipped", "delivered", "returned"];
+const FILTERS = ["despachar", "enviados", "revision", "pendientes", "todos"];
+const SKU_RE = /^[A-Z0-9-]{2,40}$/;
 
 type Pre = { t: string; u: string; e: string; f: string; m: "verify" | "enroll"; x: number };
 
@@ -67,6 +79,8 @@ export async function adminRoute(req: Request, url: URL, env: Env): Promise<Resp
   if (path === "/api/admin/staff" && m === "POST") return addStaff(req, env);
   const st = path.match(/^\/api\/admin\/staff\/([^/]+)$/);
   if (st && m === "PATCH") return updateStaff(req, st[1], env);
+  const shop = await shopRoute(req, path, url, env);
+  if (shop) return shop;
   return deny(404, "not_found");
 }
 
@@ -282,6 +296,55 @@ async function updateStaff(req: Request, id: string, env: Env): Promise<Response
   });
   return json({ ok: true });
 }
+
+/* ---------------------------------------------------------------------- */
+/* Tienda: pedidos, despacho, inventario y alertas                         */
+/* ---------------------------------------------------------------------- */
+
+async function shopRoute(req: Request, path: string, url: URL, env: Env): Promise<Response | null> {
+  const m = req.method;
+  const q = url.searchParams;
+  if (path === "/api/admin/shop/orders" && m === "GET") {
+    const filter = FILTERS.includes(q.get("filter") ?? "") ? q.get("filter") : "despachar";
+    const page = Math.max(0, Math.min(Number.parseInt(q.get("page") ?? "0", 10) || 0, 1000));
+    return call(req, env, "admin_shop_orders", { p_filter: filter, p_search: (q.get("q") ?? "").slice(0, 80) || null, p_limit: 50, p_offset: page * 50 });
+  }
+  const order = path.match(/^\/api\/admin\/shop\/orders\/([^/]+)(?:\/(fulfillment|resolve))?$/);
+  if (order) {
+    if (!UUID_RE.test(order[1])) return deny(404, "not_found");
+    if (!order[2] && m === "GET") return call(req, env, "admin_shop_order", { p_id: order[1] });
+    if (order[2] === "fulfillment" && m === "POST") {
+      const b = await readJson<{ status?: string; carrier?: string; tracking?: string; note?: string }>(req);
+      if (!FULFILL.includes(String(b?.status))) return deny(422, "transition");
+      return call(req, env, "admin_shop_fulfill", {
+        p_id: order[1], p_status: b!.status, p_carrier: str(b?.carrier, 60), p_tracking: str(b?.tracking, 80), p_note: str(b?.note, 500),
+      });
+    }
+    if (order[2] === "resolve" && m === "POST") {
+      const b = await readJson<{ note?: string }>(req);
+      return call(req, env, "admin_order_resolve", { p_id: order[1], p_note: str(b?.note, 500) });
+    }
+  }
+  if (path === "/api/admin/shop/export" && m === "GET") return call(req, env, "admin_shop_export", {});
+  if (path === "/api/admin/shop/inventory" && m === "GET") return call(req, env, "admin_inventory", {});
+  const inv = path.match(/^\/api\/admin\/shop\/inventory\/([^/]+)$/);
+  if (inv && m === "PATCH") {
+    const sku = decodeURIComponent(inv[1]).toUpperCase();
+    if (!SKU_RE.test(sku)) return deny(404, "not_found");
+    const b = await readJson<{ stock?: number | null; preorderLimit?: number }>(req);
+    const clear = b?.stock === null;
+    const stock = Number.isInteger(b?.stock) ? (b!.stock as number) : null;
+    const limit = Number.isInteger(b?.preorderLimit) ? (b!.preorderLimit as number) : null;
+    if (!clear && stock === null && limit === null) return deny(422, "stock");
+    return call(req, env, "admin_inventory_set", { p_sku: sku, p_stock: stock, p_clear_stock: clear, p_preorder_limit: limit });
+  }
+  if (path === "/api/admin/alerts" && m === "GET") return call(req, env, "admin_alerts", { p_open_only: q.get("all") !== "1" });
+  const al = path.match(/^\/api\/admin\/alerts\/(\d{1,12})\/resolve$/);
+  if (al && m === "POST") return call(req, env, "admin_alert_resolve", { p_id: Number(al[1]) });
+  return null;
+}
+
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
 /* ---------------------------------------------------------------------- */
 /* Utilidades                                                              */

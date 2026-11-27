@@ -1,6 +1,18 @@
 # Panel /admin: acceso y seguridad
 
-Estado (2026-11-27): acceso hecho y probado en local con Supabase Auth (GoTrue) real. Las secciones Personal y "Tu contraseña" ya usan datos reales; Ventas, Inventario y Puerta siguen con datos de ejemplo hasta conectarlas.
+Estado (2026-11-27): acceso y secciones de la tienda hechos y probados en local con Supabase Auth (GoTrue) real. **Reales**: Pedidos tienda, Inventario tienda, Alertas, Personal y "Tu contraseña". **De ejemplo** (boletería): Resumen, Ventas, Inventario, Compradores, Puerta.
+
+## Secciones reales y quién las ve
+
+| Sección | Rol mínimo | Qué hace |
+|---|---|---|
+| Pedidos tienda | ops | Lista con filtros (por despachar, revisar, sin pagar, enviados), búsqueda, detalle con comprador y dirección (abrirlo queda en bitácora), despacho: preparar → enviar con transportadora y guía → entregar / devuelto. Un pedido en revisión no se envía. Exportar pagados: admin+ (queda en bitácora). |
+| Revisiones | admin | Cerrar la revisión de un pedido (pago tardío, cobro doble, monto distinto) con una nota obligatoria. |
+| Inventario tienda | readonly ve · ops ajusta stock · admin cambia cupo de preventa | Stock físico, reservado, disponible y vendido por talla. El cupo no puede quedar debajo de lo comprometido. |
+| Alertas | admin | Las mismas de Telegram; marcar como resueltas. |
+| Personal | admin | Ver arriba. |
+
+Pruebas de estas secciones: 39/40 (la que falta fue un dato que quedó de una corrida anterior, no del código): solo lectura no ve pedidos; la lista no trae documento ni teléfono; transiciones inválidas, envío sin guía, despachar sin pagar o en revisión → rechazados; ops no cierra revisiones, no exporta, no cambia el cupo, no ve alertas; el stock baja solo al pagar; todo cambio queda en la bitácora con quién lo hizo.
 
 ## Cómo se entra
 

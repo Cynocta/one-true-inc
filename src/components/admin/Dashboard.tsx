@@ -20,6 +20,9 @@ import { Overview } from "./sections/Overview";
 import { Sales } from "./sections/Sales";
 import { Settings } from "./sections/Settings";
 import { PasswordCard, Staff } from "./sections/Staff";
+import { ShopOrders } from "./sections/ShopOrders";
+import { ShopInventory } from "./sections/ShopInventory";
+import { Alerts } from "./sections/Alerts";
 import { Sponsors } from "./sections/Sponsors";
 import { ROLE_LABEL, type Me } from "./auth/session";
 import { AdminStore, useAdmin } from "./store";
@@ -28,6 +31,9 @@ import { useView } from "./useView";
 import s from "./admin.module.css";
 
 const NAV = [
+  { id: "pedidos", label: "Pedidos tienda", icon: "M4 7h16l-1.5 12h-13zM9 7V5a3 3 0 0 1 6 0v2" },
+  { id: "stock", label: "Inventario tienda", icon: "M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" },
+  { id: "alertas", label: "Alertas", icon: "M12 3a6 6 0 0 1 6 6v4l2 3H4l2-3V9a6 6 0 0 1 6-6zM10 19a2 2 0 0 0 4 0" },
   { id: "resumen", label: "Resumen", icon: "M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z" },
   { id: "ventas", label: "Ventas", icon: "M3 17l6-6 4 4 8-8M15 7h6v6" },
   { id: "inventario", label: "Inventario", icon: "M4 7h16M4 12h16M4 17h10" },
@@ -56,11 +62,16 @@ export function Dashboard({ me, onLogout }: { me: Me; onLogout: () => void }) {
   );
 }
 
+/** Quién ve cada sección real (las de ejemplo las ve todo el personal). El servidor vuelve a validar. */
+const RANK: Record<Me["role"], number> = { owner: 50, admin: 40, ops: 30, door: 20, readonly: 10 };
+const MIN_ROLE: Partial<Record<SectionId, Me["role"]>> = { pedidos: "ops", stock: "readonly", alertas: "admin" };
+
 function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const manager = me.role === "owner" || me.role === "admin";
+  const allowed = (id: SectionId) => RANK[me.role] >= RANK[MIN_ROLE[id] ?? "readonly"];
   const initials = me.name.split(/s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const events = upcomingEvents();
-  const [nav, setNav] = useState<SectionId>("resumen");
+  const [nav, setNav] = useState<SectionId>(RANK[me.role] >= RANK.ops ? "pedidos" : "stock");
   const [slug, setSlug] = useState(events[0].slug);
   const [range, setRange] = useState<RangeId>("all");
   const [menu, setMenu] = useState(false);
@@ -72,14 +83,14 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   // Sección en la URL (#puerta) para poder compartir el link directo
   useEffect(() => {
-    const read = () => { const h = window.location.hash.slice(1); if (isSection(h)) setNav(h); };
+    const read = () => { const h = window.location.hash.slice(1); if (isSection(h) && allowed(h)) setNav(h); };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
 
   const go = useCallback((id: string) => {
-    if (!isSection(id)) return;
+    if (!isSection(id) || !allowed(id)) return;
     setNav(id);
     setMenu(false);
     history.replaceState(null, "", `#${id}`);
@@ -110,7 +121,7 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
         </div>
         <LayoutGroup id="admin-nav">
           <nav className={s.nav}>
-            {NAV.map((n) => ({ ...n, label: n.id === "personal" && !manager ? "Mi cuenta" : n.label })).map((n) => (
+            {NAV.filter((n) => allowed(n.id)).map((n) => ({ ...n, label: n.id === "personal" && !manager ? "Mi cuenta" : n.label })).map((n) => (
               <a key={n.id} href={`#${n.id}`} className={`${s.navItem} ${nav === n.id ? s.navOn : ""}`} onClick={(e) => { e.preventDefault(); go(n.id); }} aria-current={nav === n.id ? "page" : undefined}>
                 {nav === n.id && <motion.span layoutId="nav-pill" className={s.navPill} transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
                 <Icon d={n.icon} />
@@ -130,7 +141,7 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
       {/* ---------------- Contenido ---------------- */}
       <main className={s.main}>
-        <div className={s.demoBar}>Ventas, inventario y puerta todavía muestran datos de ejemplo. Personal y el acceso ya son reales.</div>
+        <div className={s.demoBar}>Pedidos tienda, Inventario tienda, Alertas y Personal son reales. Resumen, Ventas, Inventario, Compradores y Puerta (boletería) todavía muestran datos de ejemplo.</div>
 
         <header className={s.top}>
           <button className={s.burger} onClick={() => setMenu(!menu)} aria-label="Menú"><span /><span /><span /></button>
@@ -153,6 +164,9 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
         {/* Sin animación de salida: el cambio de sección es inmediato y nunca queda esperando */}
         <motion.div key={nav + slug} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: EASE }}>
+          {nav === "pedidos" && <ShopOrders me={me} />}
+          {nav === "stock" && <ShopInventory me={me} />}
+          {nav === "alertas" && <Alerts />}
           {nav === "resumen" && <Overview view={view} go={go} />}
           {nav === "ventas" && <Sales view={view} />}
           {nav === "inventario" && <Inventory view={view} />}
