@@ -39,6 +39,13 @@ const CATALOG: Record<string, { level: Level; title: string; action: string }> =
   "api.db_error": { level: "critical", title: "Una función de la base de datos falló", action: "Es un error de código o de datos, no una caída. Revisar el mensaje y los registros; si es el webhook, Wompi reintentará cuando se corrija." },
   "api.wompi_down": { level: "warning", title: "La API de Wompi falla", action: "Revisar status de Wompi. Los pagos se confirmarán por webhook cuando vuelva." },
   "api.exception": { level: "warning", title: "Error no controlado en el Worker", action: "Revisar los registros del Worker en Cloudflare (Observability)." },
+  "auth.failed_logins": { level: "warning", title: "Varios intentos fallidos de entrar al panel", action: "Si no fue alguien del equipo, puede ser un ataque. A los 5 fallos la cuenta se bloquea 15 minutos." },
+  "auth.locked": { level: "critical", title: "Cuenta del panel bloqueada por intentos fallidos", action: "Confirmar con la persona; si no fue ella, cambiar su contraseña y revisar el acceso." },
+  "auth.mfa_enrolled": { level: "warning", title: "Se vinculó una app autenticadora al panel", action: "Confirmar que fue la persona indicada. Si no, desactivarla en Personal de inmediato." },
+  "auth.mfa_blocked": { level: "warning", title: "Intento de entrar sin app autenticadora vinculada", action: "Contraseña correcta pero sin TOTP ni permiso para vincular. Si la persona lo necesita, reiniciar su TOTP desde Personal." },
+  "auth.new_ip_login": { level: "warning", title: "Inicio de sesión desde una conexión nueva", action: "Confirmar con la persona que fue ella." },
+  "auth.password_changed": { level: "warning", title: "Cambio de contraseña en el panel", action: "Confirmar con la persona que fue ella." },
+  "auth.staff_changed": { level: "warning", title: "Cambio en el personal del panel", action: "Revisar en Personal que el cambio sea correcto." },
   "cron.failed": { level: "warning", title: "Falló la tarea programada", action: "Las reservas vencidas no se están liberando. Revisar registros del Worker." },
 };
 

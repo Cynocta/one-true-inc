@@ -1,9 +1,9 @@
-import { Dashboard } from "@/components/admin/Dashboard";
+import { AdminGate } from "@/components/admin/auth/AdminGate";
 
 /**
- * /admin — panel de One True (solo diseño, datos de ejemplo).
- * Con backend: esta ruta va detrás de inicio de sesión con doble factor y roles.
+ * /admin — panel de One True. Nada se muestra sin sesión: contraseña + app autenticadora (TOTP),
+ * sesión en cookie HttpOnly y validación de rol en la base (docs/panel-seguridad.md).
  */
 export default function AdminPage() {
-  return <Dashboard />;
+  return <AdminGate />;
 }

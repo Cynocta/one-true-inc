@@ -28,7 +28,10 @@
  *
  *  POST /api/wompi/webhook              avisos de Wompi (transaction.updated), firmados con el secreto de eventos
  *  GET  /api/health                     200 si la base responde, 503 si no (lo vigila Uptime Kuma)
+ *  /api/admin/*                         panel: inicio de sesión con TOTP, sesiones y personal (worker/admin.ts)
  */
+import { adminRoute } from "./admin";
+import { clean, json, rpc, sha256 } from "./lib";
 import { dbAlertCode, notify, notifyPaymentAlerts, supabaseHeaders } from "./ops";
 
 declare global {
@@ -57,11 +60,6 @@ const DB_ERRORS: Record<string, number> = {
 const TX_RE = /^[0-9A-Za-z-]{5,64}$/;
 const SKU_RE = /^[A-Z0-9-]{2,40}$/;
 
-const json = (data: unknown, status = 200, cache = "no-store") =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, "x-content-type-options": "nosniff" },
-  });
 
 export default {
   async fetch(req, env, ctx): Promise<Response> {
@@ -87,6 +85,8 @@ async function route(req: Request, url: URL, env: Env): Promise<Response> {
     const path = url.pathname.replace(/\/+$/, "");
 
     if (path === "/api/health") return health(env);
+    const admin = await adminRoute(req, url, env);
+    if (admin) return admin;
     if (path === "/api/wompi/webhook") {
       if (req.method !== "POST") return json({ error: "method" }, 405);
       return wompiWebhook(req, env);
@@ -135,6 +135,9 @@ async function cron(env: Env): Promise<void> {
         await notify(env, { code: "payment.pending_long", order: { id: x.order_id, number: x.number }, data: { referencia: x.reference, medio: x.method, desde: x.since } });
       }
     }
+
+    // Panel: sesiones e intentos de inicio viejos
+    await rpc(env, "admin_cleanup", {});
 
     // Latido para Uptime Kuma: si deja de llegar, Kuma avisa que el cron murió
     if (env.ALERT_HEARTBEAT_URL) await fetch(env.ALERT_HEARTBEAT_URL, { signal: AbortSignal.timeout(5000) }).catch(() => {});
@@ -456,28 +459,9 @@ async function dbError(env: Env, r: Response, fn: string): Promise<Response> {
   return json({ error: "server" }, 502);
 }
 
-/** Llama una función de Postgres por la API REST de Supabase con la llave secreta. */
-async function rpc(env: Env, fn: string, args: Record<string, unknown>): Promise<Response> {
-  try {
-    return await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-      method: "POST",
-      headers: supabaseHeaders(env),
-      body: JSON.stringify(args),
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (e) {
-    // Sin conexión con la base (caída, DNS, tiempo agotado)
-    await notify(env, { code: "api.supabase_down", key: "connection", message: `${fn}: ${String(e).slice(0, 200)}` });
-    throw e;
-  }
-}
 
 /* ---------------------------------------------------------------------- */
 
-function clean(v: string | undefined, max: number): string | null {
-  const s = (v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
-  return s ? s.slice(0, max) : null;
-}
 
 /** Celular colombiano en E.164 (+573XXXXXXXXX). */
 function normalizePhone(v?: string): string | null {
@@ -486,7 +470,3 @@ function normalizePhone(v?: string): string | null {
   return /^3\d{9}$/.test(d) ? `+57${d}` : null;
 }
 
-async function sha256(s: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}

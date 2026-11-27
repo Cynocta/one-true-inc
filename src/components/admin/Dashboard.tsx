@@ -19,7 +19,9 @@ import { Inventory } from "./sections/Inventory";
 import { Overview } from "./sections/Overview";
 import { Sales } from "./sections/Sales";
 import { Settings } from "./sections/Settings";
+import { PasswordCard, Staff } from "./sections/Staff";
 import { Sponsors } from "./sections/Sponsors";
+import { ROLE_LABEL, type Me } from "./auth/session";
 import { AdminStore, useAdmin } from "./store";
 import { downloadCsv, EASE, Segmented } from "./ui";
 import { useView } from "./useView";
@@ -34,6 +36,7 @@ const NAV = [
   { id: "peleadores", label: "Peleadores", icon: "M7 4h10l-1 9H8zM9 13v7h6v-7" },
   { id: "patrocinadores", label: "Patrocinadores", icon: "M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z" },
   { id: "ajustes", label: "Ajustes", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 .5-1.5-1L15 4h-4l-.5 2.5-1.5 1L7 7l-2 4 2 1v1l-2 1 2 4 2-.5 1.5 1 .5 2.5h4l.5-2.5 1.5-1 2 .5 2-4-2-1z" },
+  { id: "personal", label: "Personal", icon: "M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6zM9 12l2 2 4-4" },
 ] as const;
 type SectionId = (typeof NAV)[number]["id"];
 const isSection = (v: string): v is SectionId => NAV.some((n) => n.id === v);
@@ -45,15 +48,17 @@ function Icon({ d }: { d: string }) {
   return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-export function Dashboard() {
+export function Dashboard({ me, onLogout }: { me: Me; onLogout: () => void }) {
   return (
     <AdminStore>
-      <Panel />
+      <Panel me={me} onLogout={onLogout} />
     </AdminStore>
   );
 }
 
-function Panel() {
+function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const manager = me.role === "owner" || me.role === "admin";
+  const initials = me.name.split(/s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const events = upcomingEvents();
   const [nav, setNav] = useState<SectionId>("resumen");
   const [slug, setSlug] = useState(events[0].slug);
@@ -105,7 +110,7 @@ function Panel() {
         </div>
         <LayoutGroup id="admin-nav">
           <nav className={s.nav}>
-            {NAV.map((n) => (
+            {NAV.map((n) => ({ ...n, label: n.id === "personal" && !manager ? "Mi cuenta" : n.label })).map((n) => (
               <a key={n.id} href={`#${n.id}`} className={`${s.navItem} ${nav === n.id ? s.navOn : ""}`} onClick={(e) => { e.preventDefault(); go(n.id); }} aria-current={nav === n.id ? "page" : undefined}>
                 {nav === n.id && <motion.span layoutId="nav-pill" className={s.navPill} transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
                 <Icon d={n.icon} />
@@ -117,14 +122,15 @@ function Panel() {
           </nav>
         </LayoutGroup>
         <div className={s.sideFoot}>
-          <div className={s.user}><span>OT</span><div><b>Equipo One True</b><small>Administrador</small></div></div>
+          <div className={s.user}><span>{initials}</span><div><b>{me.name}</b><small>{ROLE_LABEL[me.role]}</small></div></div>
+          <button className={s.backSite} onClick={onLogout}>Cerrar sesión</button>
           <Link href="/es/" className={s.backSite}>← Ver sitio público</Link>
         </div>
       </aside>
 
       {/* ---------------- Contenido ---------------- */}
       <main className={s.main}>
-        <div className={s.demoBar}>Modo demo · datos de ejemplo, todavía no está conectado a ventas reales. Tus cambios se guardan solo en este navegador.</div>
+        <div className={s.demoBar}>Ventas, inventario y puerta todavía muestran datos de ejemplo. Personal y el acceso ya son reales.</div>
 
         <header className={s.top}>
           <button className={s.burger} onClick={() => setMenu(!menu)} aria-label="Menú"><span /><span /><span /></button>
@@ -155,6 +161,7 @@ function Panel() {
           {nav === "peleadores" && <Fighters view={view} />}
           {nav === "patrocinadores" && <Sponsors view={view} />}
           {nav === "ajustes" && <Settings view={view} />}
+          {nav === "personal" && (manager ? <Staff me={me} /> : <div className={s.grid}><PasswordCard /></div>)}
         </motion.div>
       </main>
     </div>
