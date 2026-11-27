@@ -33,7 +33,7 @@ Separado de producción en todo: otro Worker (`onetrue-develop`), otra base, lla
 
 ### 2. Wompi sandbox
 En el panel de Wompi, **Desarrolladores**, ambiente de **pruebas**:
-- Llave pública `pub_test_…`, secreto de integridad `test_integrity_…` y secreto de eventos `test_events_…`.
+- Llave pública `pub_test_…`, llave privada `prv_test_…` (solo para la conciliación), secreto de integridad `test_integrity_…` y secreto de eventos `test_events_…`.
 - **URL de eventos**: `https://pruebas.onetrueinc.com/api/wompi/webhook`
 
 ### 3. Telegram (alertas)
@@ -66,6 +66,10 @@ npx wrangler secret put WOMPI_INTEGRITY_SECRET
 
 ```bash
 npx wrangler secret put WOMPI_EVENTS_SECRET
+```
+
+```bash
+npx wrangler secret put WOMPI_PRIVATE_KEY
 ```
 
 ```bash

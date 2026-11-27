@@ -140,7 +140,14 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - [ ] Configurar en el panel de Wompi la URL de eventos de sandbox: `https://onetrue-develop.<cuenta>.workers.dev/api/wompi/webhook`, y cargar `npx wrangler secret put WOMPI_EVENTS_SECRET`.
 - [x] Alertas al equipo por Telegram (fallas, monto, cobro doble, pagos tardíos o pendientes): ver `docs/monitoreo.md`.
 
-### Etapa 4. Casos raros y conciliación
+### Etapa 4. Casos raros y conciliación — conciliación y devoluciones HECHAS en código (2026-11-27)
+
+- [x] **Conciliación** (`supabase/migrations/0008_conciliacion.sql`, cron del Worker): cada 5 min toma hasta 20 intentos de pago sin resultado (de más de 5 min y menos de 48 h) y los busca en Wompi por referencia con `WOMPI_PRIVATE_KEY`; aplica lo que encuentre con `confirm_payment`. Espera creciente entre consultas (10, 20, 30… hasta 60 min). Si confirma un pago que el webhook no trajo → alerta `payment.reconciled`. Llave privada rechazada → una alerta, agrupada.
+- [x] **Anulación desde Wompi** (VOIDED): pedido sin despachar → devuelto y stock de vuelta (`payment.refunded`); ya enviado → revisión (`payment.voided`).
+- [x] **Devolución manual** desde el panel (admin): Pedido → "Registrar devolución" con nota y opción de devolver unidades al stock; queda en bitácora y libera el cupo de preventa.
+- [x] Endurecimiento: todas las funciones auxiliares fijan su `search_path`.
+- Probado con Wompi simulado: 23/23 y la llave mala.
+
 
 - [ ] Cron de conciliación: pedidos pendientes con más de X minutos se consultan en Wompi por referencia y se aplica el mismo `confirm_payment`.
 - [ ] PSE y Bancolombia pueden quedarse en `PENDING` varios minutos: la reserva no se libera mientras Wompi diga `PENDING`.

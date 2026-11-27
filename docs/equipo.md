@@ -66,8 +66,8 @@ Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo l
 - [ ] Montar el entorno de pruebas: proyecto Supabase `onetrue-pruebas`, secretos del Worker, primer despliegue y primer owner ([guía](entorno-desarrollo.md)).
 - [ ] **Telegram**: crear el bot (@BotFather) y el grupo "OneTrue · Alertas" con el equipo de Cynocta; cargar token e id del grupo como secretos del Worker.
 - [ ] **Wompi sandbox de punta a punta**: llaves, URL de eventos, tarjeta, PSE, Nequi, webhook, pestaña cerrada, reserva vencida. Corregir lo que salga.
-- [ ] **Conciliación** (etapa 4): cron que consulta en Wompi los pedidos pendientes por referencia, por si se perdió un webhook.
-- [ ] **Devoluciones**: registrar en el pedido las anulaciones y devoluciones hechas en Wompi (→ `refunded`, stock de vuelta).
+- [x] **Conciliación** (etapa 4): cron que consulta en Wompi por referencia los pagos sin resultado. *Hecho; falta probar con llaves reales.*
+- [x] **Devoluciones**: anulación desde Wompi automática y registro manual desde el panel (→ `refunded`, stock de vuelta). *Mateo: pulir el formulario en el detalle del pedido.*
 - [ ] **Envío de correos**: elegir proveedor (Cloudflare Email o Resend) y conectar las plantillas que haga Mateo (confirmación al comprador, aviso de envío con guía, aviso de venta a One True).
 - [ ] Ajustar envío y preventa cuando One True decida (hoy 15.000 COP y cupo 30, provisionales).
 - [ ] **Salida a producción**: Supabase de producción, llaves `pub_prod_…`, URL de eventos de producción, Worker en `onetrueinc.com`, compra real de bajo valor y devolución.

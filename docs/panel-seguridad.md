@@ -35,7 +35,7 @@ Primera vez (o después de que un admin reinicie el TOTP): en el paso 2 aparece 
 | Otro sitio hace peticiones a nombre del usuario (CSRF) | Toda llamada exige el encabezado `x-ot-admin: 1` (un sitio ajeno no lo puede mandar sin permiso CORS) y que el `Origin`, si viene, sea el nuestro. Además, SameSite=Strict. |
 | Un bug en el Worker se salta un permiso | **Cada función del panel en Postgres valida sesión y rol** (`onetrue.require_staff`). Sin sesión válida, la base no responde aunque el Worker se equivoque. |
 | Sesión olvidada abierta | Se cierra tras **30 min sin actividad** y siempre a las **12 h**. Máximo 5 sesiones vivas por persona. |
-| Persona que sale del equipo | "Desactivar" cierra sus sesiones **al instante** y bloquea su cuenta en Supabase Auth. |
+| Persona que sale del equipo | "Desactivar" cierra sus sesiones **al instante** y bloquea su cuenta en Supabase Auth. No se borra: si tiene registros en la bitácora, la base no deja eliminarla (así no se pierde el historial). |
 | Escalar permisos | Un `admin` solo gestiona roles menores (ops, puerta, solo lectura). Nadie se cambia su propio rol ni se desactiva a sí mismo. Siempre queda al menos un `owner`. |
 | Acceso directo a la API de Supabase | Tablas sin políticas para `anon`/`authenticated` y funciones solo para `service_role`. La función de arranque (`admin_bootstrap_owner`) ni siquiera la puede llamar `service_role`: solo el SQL Editor. |
 | Clickjacking, caché, indexación | `/admin`: `frame-ancestors 'none'` + `X-Frame-Options: DENY`, `Cache-Control: no-store`, `noindex`, `Referrer-Policy: no-referrer`, CSP sin terceros (`connect-src 'self'`). |

@@ -23,6 +23,7 @@
  *  SUPABASE_SECRET_KEY  llave secreta del proyecto (sb_secret_...). Sin ella la API responde 503.
  *  WOMPI_INTEGRITY_SECRET  test_integrity_… / prod_integrity_… para firmar el monto. Obligatorio para cobrar.
  *  WOMPI_EVENTS_SECRET  test_events_… / prod_events_… para validar el webhook. Obligatorio para el webhook.
+ *  WOMPI_PRIVATE_KEY    prv_test_… / prv_prod_… solo para la conciliación (buscar transacciones por referencia).
  *  IP_SALT              sal para el hash de IP (opcional)
  * Alertas al equipo (Telegram, ops_events): ver worker/ops.ts y docs/monitoreo.md.
  *
@@ -43,6 +44,7 @@ declare global {
     WOMPI_PUBLIC_KEY?: string;
     WOMPI_INTEGRITY_SECRET?: string;
     WOMPI_EVENTS_SECRET?: string;
+    WOMPI_PRIVATE_KEY?: string;
   }
 }
 
@@ -125,6 +127,56 @@ async function route(req: Request, url: URL, env: Env): Promise<Response> {
 
 /* ---------- Tareas programadas (cada 5 min) ---------- */
 
+/**
+ * Conciliación con Wompi (etapa 4): consulta por referencia los intentos de pago sin resultado
+ * conocido y los aplica con confirm_payment. Así un webhook perdido no deja un pago sin registrar.
+ * Usa la llave privada (GET /transactions?reference=…). Sin llave privada no hace nada.
+ */
+async function reconcile(env: Env): Promise<void> {
+  if (!env.WOMPI_PRIVATE_KEY) return;
+  const api = env.WOMPI_API_URL || "https://sandbox.wompi.co/v1";
+  const c = await rpc(env, "ops_reconcile_candidates", { p_limit: 20 });
+  if (!c.ok) { await notify(env, { code: dbAlertCode(c.status), key: "reconcile", message: `ops_reconcile_candidates → ${c.status}` }); return; }
+  const refs = (await c.json()) as { reference: string; order_id: string; number: string; status: string }[];
+
+  for (const ref of refs) {
+    let txs: Record<string, unknown>[] = [];
+    try {
+      const w = await fetch(`${api}/transactions?reference=${encodeURIComponent(ref.reference)}`, {
+        headers: { accept: "application/json", authorization: `Bearer ${env.WOMPI_PRIVATE_KEY}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (w.status === 401 || w.status === 403) {
+        await notify(env, { code: "api.wompi_down", key: "reconcile-auth", message: `Conciliación: Wompi rechazó la llave privada (${w.status}). Revisar WOMPI_PRIVATE_KEY.` });
+        return;
+      }
+      if (!w.ok) {
+        if (w.status >= 500 || w.status === 429) await notify(env, { code: "api.wompi_down", key: "reconcile", message: `GET /transactions?reference → ${w.status}` });
+        return; // se reintenta en el próximo cron
+      }
+      txs = ((await w.json()) as { data?: Record<string, unknown>[] }).data ?? [];
+    } catch (e) {
+      await notify(env, { code: "api.wompi_down", key: "reconcile", message: `Conciliación: ${String(e).slice(0, 200)}` });
+      return;
+    }
+
+    for (const tx of txs.filter((t) => t && t.reference === ref.reference && t.id)) {
+      const r = await rpc(env, "confirm_payment", { p_tx: tx, p_source: "reconcile", p_order: null });
+      if (!r.ok) {
+        const err = (await r.json().catch(() => ({}))) as { message?: string };
+        await notify(env, { code: dbAlertCode(r.status), key: "confirm_payment", message: `conciliación → confirm_payment ${r.status} ${err.message ?? ""}` });
+        continue;
+      }
+      const res = (await r.json()) as { id?: string; number?: string; status?: string; changed?: boolean; alerts?: string[] };
+      await notifyPaymentAlerts(env, res, "conciliación");
+      // El pago quedó registrado por la conciliación: el webhook no llegó (o llegó tarde)
+      if (res.changed && res.status === "paid" && ref.status !== "paid") {
+        await notify(env, { code: "payment.reconciled", order: { id: res.id, number: res.number }, data: { referencia: ref.reference } });
+      }
+    }
+  }
+}
+
 async function cron(env: Env): Promise<void> {
   if (!env.SUPABASE_SECRET_KEY) return;
   try {
@@ -141,6 +193,9 @@ async function cron(env: Env): Promise<void> {
 
     // Panel: sesiones e intentos de inicio viejos
     await rpc(env, "admin_cleanup", {});
+
+    // Conciliación: pedidos con intento de pago cuyo resultado no llegó por webhook
+    await reconcile(env);
 
     // Latido para Uptime Kuma: si deja de llegar, Kuma avisa que el cron murió
     if (env.ALERT_HEARTBEAT_URL) await fetch(env.ALERT_HEARTBEAT_URL, { signal: AbortSignal.timeout(5000) }).catch(() => {});

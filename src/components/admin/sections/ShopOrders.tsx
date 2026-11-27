@@ -25,7 +25,7 @@ const COP = (n: number) => "$" + n.toLocaleString("es-CO");
 const DATE = (iso: string | null) => (iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" }) : "—");
 const FULFILL_LABEL: Record<string, string> = { unfulfilled: "Por preparar", preparing: "En preparación", shipped: "Enviado", delivered: "Entregado", returned: "Devuelto" };
 const STATUS_LABEL: Record<string, string> = { paid: "Pagado", pending: "Pendiente de pago", expired: "Vencido", cancelled: "Cancelado", refunded: "Devuelto", declined: "Rechazado" };
-const REVIEW_LABEL: Record<string, string> = { amount: "Monto distinto", late: "Pagado tarde", double_payment: "Cobro doble", voided: "Pago anulado" };
+const REVIEW_LABEL: Record<string, string> = { amount: "Monto distinto", late: "Pagado tarde", double_payment: "Cobro doble", voided: "Pago anulado", paid_after_refund: "Pagado después de devolver" };
 
 function StatusBadge({ r }: { r: Row }) {
   if (r.needs_review) return <span className={s.badgeBad}>Revisar · {REVIEW_LABEL[r.review_reason ?? ""] ?? r.review_reason}</span>;
@@ -104,13 +104,14 @@ function OrderDrawer({ id, manager, onClose, onChanged }: { id: string | null; m
   const [error, setError] = useState<string | null>(null);
   const [ship, setShip] = useState({ carrier: "", tracking: "", note: "" });
   const [note, setNote] = useState("");
+  const [refund, setRefund] = useState({ note: "", restock: true });
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
     if (!id) return;
     adminFetch<Detail>(`/shop/orders/${id}`).then((x) => { setD(x); setError(null); }, (e) => setError(authMessage(e)));
   }, [id]);
-  useEffect(() => { setD(null); setShip({ carrier: "", tracking: "", note: "" }); setNote(""); load(); }, [load]);
+  useEffect(() => { setD(null); setShip({ carrier: "", tracking: "", note: "" }); setNote(""); setRefund({ note: "", restock: true }); load(); }, [load]);
 
   const act = async (path: string, body: unknown) => {
     setBusy(true); setError(null);
@@ -166,6 +167,21 @@ function OrderDrawer({ id, manager, onClose, onChanged }: { id: string | null; m
               <input placeholder="Número de guía" value={ship.tracking} onChange={(e) => setShip({ ...ship, tracking: e.target.value })} required minLength={3} />
               <button className={s.tinyBtn} disabled={busy}>Marcar enviado</button>
             </form>
+          )}
+
+          {d.status === "paid" && manager && (
+            <>
+              <h4 className={s.miniTitle}>Devolución</h4>
+              <p className={s.note}>Primero devuelve el dinero en el panel de Wompi; aquí se registra para que el pedido y el stock queden al día.</p>
+              <form className={s.inlineForm} onSubmit={(e) => {
+                e.preventDefault();
+                if (window.confirm(`¿Registrar la devolución del pedido ${d.number}? Pasará a "Devuelto"${refund.restock ? " y las unidades vuelven al stock" : ""}.`)) act("refund", refund);
+              }}>
+                <input placeholder="Motivo y referencia de la devolución en Wompi" value={refund.note} onChange={(e) => setRefund({ ...refund, note: e.target.value })} required minLength={5} />
+                <label className={s.check}><input type="checkbox" checked={refund.restock} onChange={(e) => setRefund({ ...refund, restock: e.target.checked })} /> Devolver unidades al stock</label>
+                <button className={s.tinyBtn} disabled={busy}>Registrar devolución</button>
+              </form>
+            </>
           )}
 
           {!!d.payments?.length && (

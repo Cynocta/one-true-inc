@@ -13,6 +13,7 @@
  *  GET   /api/admin/shop/orders/:id                   detalle con datos del comprador (ops+, bitácora)
  *  POST  /api/admin/shop/orders/:id/fulfillment       despacho: preparing | shipped | delivered | returned
  *  POST  /api/admin/shop/orders/:id/resolve           cerrar revisión con nota (admin+)
+ *  POST  /api/admin/shop/orders/:id/refund            registrar devolución hecha en Wompi (admin+)
  *  GET   /api/admin/shop/export                       pedidos pagados para Excel (admin+, bitácora)
  *  GET   /api/admin/shop/inventory                    stock por talla y preventa (readonly+)
  *  PATCH /api/admin/shop/inventory/:sku               fijar stock (ops+) o cupo de preventa (admin+)
@@ -309,7 +310,7 @@ async function shopRoute(req: Request, path: string, url: URL, env: Env): Promis
     const page = Math.max(0, Math.min(Number.parseInt(q.get("page") ?? "0", 10) || 0, 1000));
     return call(req, env, "admin_shop_orders", { p_filter: filter, p_search: (q.get("q") ?? "").slice(0, 80) || null, p_limit: 50, p_offset: page * 50 });
   }
-  const order = path.match(/^\/api\/admin\/shop\/orders\/([^/]+)(?:\/(fulfillment|resolve))?$/);
+  const order = path.match(/^\/api\/admin\/shop\/orders\/([^/]+)(?:\/(fulfillment|resolve|refund))?$/);
   if (order) {
     if (!UUID_RE.test(order[1])) return deny(404, "not_found");
     if (!order[2] && m === "GET") return call(req, env, "admin_shop_order", { p_id: order[1] });
@@ -323,6 +324,11 @@ async function shopRoute(req: Request, path: string, url: URL, env: Env): Promis
     if (order[2] === "resolve" && m === "POST") {
       const b = await readJson<{ note?: string }>(req);
       return call(req, env, "admin_order_resolve", { p_id: order[1], p_note: str(b?.note, 500) });
+    }
+    if (order[2] === "refund" && m === "POST") {
+      // La devolución del dinero se hace en el panel de Wompi; aquí se registra (admin+)
+      const b = await readJson<{ note?: string; restock?: boolean }>(req);
+      return call(req, env, "admin_order_refund", { p_id: order[1], p_note: str(b?.note, 500), p_restock: b?.restock !== false });
     }
   }
   if (path === "/api/admin/shop/export" && m === "GET") return call(req, env, "admin_shop_export", {});
