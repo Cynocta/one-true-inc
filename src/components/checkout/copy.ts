@@ -76,6 +76,25 @@ const es = {
   pickBox: "👆 Toca un palco disponible en el mapa",
   pickSeat: "👆 Toca las sillas que quieres alrededor del ring",
   max: "máx.",
+  live: "Ambiente de pruebas: la reserva y el precio vienen del servidor, pero todavía no se cobra.",
+  reserving: "Reservando tu cupo…",
+  orderReady: "Tu orden está reservada",
+  orderReadySub: "El pago con Wompi se conecta en la siguiente etapa. Por ahora la orden queda pendiente y se libera sola al vencer la reserva.",
+  notOnSale: "La venta de este evento todavía no está abierta.",
+  loadingAvail: "Consultando cupos…",
+  errors: {
+    unit_taken: "Alguien acaba de reservar uno de esos puestos. Elige otro.",
+    sold_out: "Ya no quedan tantos cupos en esa zona. Ajusta la cantidad.",
+    addon_sold_out: "Uno de los adicionales se agotó.",
+    event_closed: "La venta de este evento está cerrada.",
+    no_phase: "La venta de este evento está cerrada.",
+    rate: "Abriste demasiadas reservas seguidas. Espera unos minutos.",
+    buyer: "Revisa tus datos: nombre completo, correo, celular y documento.",
+    consent: "Debes aceptar el tratamiento de datos y los términos.",
+    max: "Superaste el máximo permitido por compra.",
+    network: "No hay conexión. Revisa tu internet e intenta de nuevo.",
+    server: "No pudimos crear la orden. Intenta de nuevo en un momento.",
+  } as Record<string, string>,
 };
 
 export type CheckoutCopy = typeof es;
@@ -156,6 +175,25 @@ const en: CheckoutCopy = {
   pickBox: "👆 Tap an available box on the map",
   pickSeat: "👆 Tap the seats you want around the ring",
   max: "max.",
+  live: "Test environment: the hold and the price come from the server, but nothing is charged yet.",
+  reserving: "Holding your seats…",
+  orderReady: "Your order is on hold",
+  orderReadySub: "Wompi payments are wired in the next stage. For now the order stays pending and is released when the hold expires.",
+  notOnSale: "Sales for this event aren't open yet.",
+  loadingAvail: "Checking availability…",
+  errors: {
+    unit_taken: "Someone just held one of those spots. Pick another one.",
+    sold_out: "There aren't that many spots left in that zone. Adjust the quantity.",
+    addon_sold_out: "One of the add-ons is sold out.",
+    event_closed: "Sales for this event are closed.",
+    no_phase: "Sales for this event are closed.",
+    rate: "Too many holds in a row. Wait a few minutes.",
+    buyer: "Check your details: full name, email, phone and ID.",
+    consent: "You must accept the data policy and the terms.",
+    max: "You went over the per-order limit.",
+    network: "You're offline. Check your connection and try again.",
+    server: "We couldn't create the order. Try again in a moment.",
+  },
 };
 
 export const CHECKOUT_COPY: Record<Lang, CheckoutCopy> = { es, en };

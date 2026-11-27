@@ -23,6 +23,7 @@ import {
   ADDONS, cardBrand, cardOutcome, digits, expValid, formatCard, formatExp, HOLD_SECONDS,
   luhn, NEQUI_DECLINE_PHONE, orderNumber, PSE_BANKS, TEST_CARDS, ticketCode, type Method, type Outcome,
 } from "./demo";
+import { ApiError, CHECKOUT_LIVE as LIVE, createOrder, fetchAvailability, readUtm, type Availability, type ServerOrder } from "./api";
 import s from "./checkout.module.css";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -59,41 +60,103 @@ export function Checkout() {
   const [issued, setIssued] = useState<Issued | null>(null);
   const [left, setLeft] = useState(HOLD_SECONDS);
   const [expired, setExpired] = useState(false);
+  // Modo live: el servidor decide precio, cupo y reserva (api.ts)
+  const [avail, setAvail] = useState<Availability | null>(null);
+  const [availState, setAvailState] = useState<"loading" | "ok" | "closed">("loading");
+  const [order, setOrder] = useState<ServerOrder | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const ev = events.find((e) => e.slug === eventSlug)!;
   const zone = TICKETS.find((z) => z.id === zoneId)!;
-  const stock = availability(zoneId).left;
+  const liveZone = avail?.zones.find((z) => z.code === zoneId);
+  const stock = LIVE ? liveZone?.available ?? 0 : availability(zoneId).left;
   const picks = zone.kind !== "general";
   const maxQty = picks ? (zone.kind === "box" ? 4 : 10) : Math.min(10, stock);
   const count = picks ? units.length : qty; // sillas/palcos elegidos o cantidad
-  const unitPrice = zonePrice(zone);
+  const unitPrice = LIVE ? liveZone?.price_cop ?? zonePrice(zone) : zonePrice(zone);
   const ticketsTotal = unitPrice * count;
   const people = zone.kind === "box" ? count * (zone.persons ?? 1) : count;
-  const addonsTotal = ADDONS.reduce((sum, a) => sum + (addons[a.id] ?? 0) * a.price, 0);
+  const addonPrice = (id: string, fallback: number) => (LIVE ? avail?.addons.find((a) => a.code === id)?.price_cop ?? fallback : fallback);
+  const addonsTotal = ADDONS.reduce((sum, a) => sum + (addons[a.id] ?? 0) * addonPrice(a.id, a.price), 0);
   const total = ticketsTotal + addonsTotal;
+  const holdTotal = LIVE ? (avail?.hold_minutes ?? 10) * 60 : HOLD_SECONDS;
+  // Ocupadas = las del servidor menos las que ya reservó este mismo comprador (si vuelve atrás, puede conservarlas)
+  const taken = useMemo(() => {
+    if (!LIVE) return undefined;
+    const mine = new Set(order?.status === "pending" ? order.items.map((i) => i.unit).filter(Boolean) : []);
+    return new Set((avail?.taken ?? []).filter((u) => !mine.has(u)));
+  }, [avail, order]);
+
+  const loadAvailability = async (slug = eventSlug) => {
+    if (!LIVE) return;
+    try {
+      const a = await fetchAvailability(slug);
+      setAvail(a);
+      setAvailState(a.on_sale ? "ok" : "closed");
+    } catch (err) {
+      setAvail(null);
+      setAvailState(err instanceof ApiError && err.code === "network" ? "loading" : "closed");
+    }
+  };
+  useEffect(() => { setAvailState("loading"); loadAvailability(eventSlug); }, [eventSlug]);
   const headliner = `${mustFighter(ev.main[0].a).last} vs ${mustFighter(ev.main[0].b).last}`;
 
   // Reserva de cupo: corre mientras no se haya emitido la orden
   const done = phase === "result" && outcome === "approved";
+  // En live la reserva empieza cuando el servidor crea la orden, y su fin lo dice el servidor
   useEffect(() => {
-    if (done || expired) return;
+    if (done || expired || (LIVE && !order)) return;
+    const end = LIVE && order ? new Date(order.expires_at).getTime() : 0;
     const id = setInterval(() => setLeft((v) => {
-      if (v <= 1) { setExpired(true); return 0; }
-      return v - 1;
+      const next = end ? Math.max(0, Math.round((end - Date.now()) / 1000)) : v - 1;
+      if (next <= 0) { setExpired(true); return 0; }
+      return next;
     }), 1000);
     return () => clearInterval(id);
-  }, [done, expired]);
+  }, [done, expired, order]);
 
   useEffect(() => { if (qty > maxQty) setQty(Math.max(1, maxQty)); }, [maxQty, qty]);
 
   const chooseZone = (id: string) => { if (id !== zoneId) { setZoneId(id); setUnits([]); } };
   const toggleUnit = (id: string) => setUnits((u) => (u.includes(id) ? u.filter((x) => x !== id) : u.length >= maxQty ? u : [...u, id]));
-  const canContinue = count > 0;
+  const canContinue = count > 0 && (!LIVE || availState === "ok");
 
-  const go = (to: number) => { setDir(to > step ? 1 : -1); setStep(to); setErrors({}); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const go = (to: number) => { setDir(to > step ? 1 : -1); setStep(to); setErrors({}); setApiError(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const restart = () => {
-    setStep(0); setPhase("form"); setOutcome(null); setIssued(null); setLeft(HOLD_SECONDS); setExpired(false); setErrors({});
+    setStep(0); setPhase("form"); setOutcome(null); setIssued(null); setLeft(holdTotal); setExpired(false); setErrors({});
+    setOrder(null); setUnits([]); setApiError(null); loadAvailability();
+  };
+
+  /* ---------- Orden en el servidor (modo live) ---------- */
+  const reserve = async () => {
+    setBusy(true); setApiError(null);
+    try {
+      const o = await createOrder({
+        event: eventSlug, zone: zoneId,
+        ...(picks ? { units } : { qty }),
+        addons: Object.fromEntries(Object.entries(addons).filter(([, n]) => n > 0)),
+        buyer,
+        replace: order?.id,
+        utm: readUtm(params),
+      });
+      setOrder(o);
+      setLeft(Math.max(0, Math.round((new Date(o.expires_at).getTime() - Date.now()) / 1000)));
+      setExpired(false);
+      go(2);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : "server";
+      if (code === "unit_taken" || code === "sold_out" || code === "addon_sold_out") {
+        // Lo que eligió ya no está: se refresca el mapa y vuelve a elegir
+        await loadAvailability();
+        if (code === "unit_taken") setUnits([]);
+        go(0);
+      }
+      setApiError(c.errors[code] ?? c.errors.server);
+    } finally {
+      setBusy(false);
+    }
   };
 
   /* ---------- Validaciones ---------- */
@@ -184,7 +247,15 @@ export function Checkout() {
   return (
     <FieldCtx.Provider value={fieldCtx}>
     <div className={s.wrap}>
-      <div className={s.demo}>⚠ {c.demo}</div>
+      <div className={s.demo}>⚠ {LIVE ? c.live : c.demo}</div>
+
+      <AnimatePresence initial={false}>
+        {apiError && (
+          <motion.p key={apiError} className={s.alert} role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}>
+            {apiError}
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       {/* Stepper */}
       <ol className={s.stepper}>
@@ -219,7 +290,10 @@ export function Checkout() {
                 )}
 
                 <h2 className={s.h2}>{c.zone}</h2>
-                <VenueMap zone={zoneId} onZone={chooseZone} units={units} onUnit={toggleUnit} />
+                {LIVE && availState !== "ok" && (
+                  <p className={s.alert} role="status">{availState === "loading" ? c.loadingAvail : c.notOnSale}</p>
+                )}
+                <VenueMap zone={zoneId} onZone={chooseZone} units={units} onUnit={toggleUnit} sold={taken} />
                 <VenueLegend zone={zoneId} onZone={chooseZone} />
 
                 <AnimatePresence mode="wait">
@@ -263,7 +337,7 @@ export function Checkout() {
                     const n = addons[a.id] ?? 0;
                     return (
                       <div key={a.id} className={`${s.addon} ${n ? s.addonOn : ""}`}>
-                        <div><b>{a.name[lang]}</b><small>{a.desc[lang]} · {fmtMoney(a.price)}</small></div>
+                        <div><b>{a.name[lang]}</b><small>{a.desc[lang]} · {fmtMoney(addonPrice(a.id, a.price))}</small></div>
                         <div className={s.stepperNum}>
                           <button type="button" onClick={() => setAddons({ ...addons, [a.id]: Math.max(0, n - 1) })} disabled={!n} aria-label="-">−</button>
                           <b>{n}</b>
@@ -283,7 +357,7 @@ export function Checkout() {
             {/* ---------------- PASO 2: DATOS ---------------- */}
             {step === 1 && (
               <motion.form key="s1" custom={dir} variants={stepVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.35, ease: EASE }}
-                onSubmit={(e) => { e.preventDefault(); if (validateBuyer()) go(2); }} noValidate>
+                onSubmit={(e) => { e.preventDefault(); if (busy || !validateBuyer()) return; if (LIVE) reserve(); else go(2); }} noValidate>
                 <div className={s.form}>
                   <div className={s.full}><Field id="name" label={c.name}><input value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} autoComplete="name" /></Field></div>
                   <Field id="docType" label={c.docType}>
@@ -303,13 +377,28 @@ export function Checkout() {
                 </div>
                 <div className={s.actions}>
                   <button type="button" className="btn btn-outline" onClick={() => go(0)}>← {c.back}</button>
-                  <button type="submit" className="btn btn-red">{c.next} →</button>
+                  <button type="submit" className="btn btn-red" disabled={busy} aria-busy={busy}>{busy ? c.reserving : `${c.next} →`}</button>
                 </div>
               </motion.form>
             )}
 
             {/* ---------------- PASO 3: PAGO ---------------- */}
-            {step === 2 && (
+            {step === 2 && LIVE && order && (
+              <motion.section key="s2live" custom={dir} variants={stepVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.35, ease: EASE }}>
+                <div className={s.result}>
+                  <div className={`${s.resIcon} ${s.wait}`}>⏱</div>
+                  <h2>{c.orderReady}</h2>
+                  <div className={s.orderNo}>{c.order} <b>{order.number}</b> · {fmtMoney(order.total_cop)}</div>
+                  <p>{c.orderReadySub}</p>
+                </div>
+                <div className={s.actions}>
+                  <button type="button" className="btn btn-outline" onClick={() => go(1)}>← {c.back}</button>
+                  <button type="button" className={`btn btn-red ${s.payBtn}`} disabled>🔒 {c.pay} {fmtMoney(order.total_cop)}</button>
+                </div>
+              </motion.section>
+            )}
+
+            {step === 2 && !LIVE && (
               <motion.form key="s2" custom={dir} variants={stepVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.35, ease: EASE }} onSubmit={pay} noValidate>
                 <h2 className={s.h2}>{c.method}</h2>
                 <LayoutGroup id="co-methods">
@@ -456,11 +545,11 @@ export function Checkout() {
 
         {/* ---------------- RESUMEN ---------------- */}
         <aside className={s.summary}>
-          {!done && (
+          {!done && (!LIVE || order) && (
             <div className={`${s.hold} ${left < 120 ? s.holdLow : ""}`}>
               <span>{c.hold}</span>
               <b>{mmss}</b>
-              <motion.i style={{ scaleX: left / HOLD_SECONDS }} />
+              <motion.i style={{ scaleX: left / holdTotal }} />
             </div>
           )}
           <div className={s.sumBox}>
@@ -474,7 +563,7 @@ export function Checkout() {
             <div className={s.line}><span>{tx(zone.name, lang)} × {count}{zone.kind === "box" ? ` (${people} ${c.people})` : ""}</span><b>{fmtMoney(ticketsTotal)}</b></div>
             {picks && units.length > 0 && <div className={s.unitChips}>{units.map((u) => <span key={u}>{u.replace(/^[RPV]/, "#")}</span>)}</div>}
             {ADDONS.filter((a) => addons[a.id]).map((a) => (
-              <div key={a.id} className={s.line}><span>{a.name[lang]} × {addons[a.id]}</span><b>{fmtMoney(a.price * addons[a.id])}</b></div>
+              <div key={a.id} className={s.line}><span>{a.name[lang]} × {addons[a.id]}</span><b>{fmtMoney(addonPrice(a.id, a.price) * addons[a.id])}</b></div>
             ))}
             <div className={`${s.line} ${s.totalLine}`}>
               <span>{c.total}</span>

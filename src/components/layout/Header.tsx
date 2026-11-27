@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { Logo } from "@/components/ui/Brand";
 import { Ticker, type TickerItem } from "@/components/ui/Ticker";
-import { PRESALE_ACTIVE, SOCIAL } from "@/data/site";
+import { cartCount, useCart } from "@/components/shop/cart";
+import { PRESALE_ACTIVE, SHOP_OPEN, SOCIAL } from "@/data/site";
 import type { DictKey } from "@/i18n";
 import { LANGS, type Lang } from "@/i18n/config";
 import { nextEvent } from "@/lib/data";
@@ -23,6 +24,7 @@ const LEFT: { path: string; key: DictKey; promo?: boolean }[] = [
   ...(PRESALE_ACTIVE ? [{ path: "historia", key: "nav.story" as DictKey, promo: true }] : []),
 ];
 const RIGHT: { path: string; key: DictKey }[] = [
+  ...(SHOP_OPEN ? [{ path: "tienda", key: "nav.shop" as DictKey }] : []),
   { path: "boletas", key: "nav.tickets" },
   { path: "contacto", key: "nav.contact" },
 ];
@@ -46,6 +48,18 @@ export function useLangHref() {
     else parts.unshift(lang);
     return "/" + parts.join("/") + "/";
   };
+}
+
+/** Ícono del carrito con el número de unidades */
+function CartLink() {
+  const { lang, t } = useI18n();
+  const n = cartCount(useCart());
+  return (
+    <Link href={href(lang, "tienda/carrito")} className={`${s.icon} ${s.cart}`} aria-label={n ? `${t("nav.cart")} (${n})` : t("nav.cart")}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" d="M5 8h14l-1.2 12H6.2L5 8zM9 8V6a3 3 0 0 1 6 0v2" /></svg>
+      {n > 0 && <span className={s.cartBadge}>{n > 9 ? "9+" : n}</span>}
+    </Link>
+  );
 }
 
 export function LangSwitch({ className = "" }: { className?: string }) {
@@ -125,6 +139,7 @@ export function Header() {
             {RIGHT.map((n) => <NavLink key={n.path} path={n.path} k={n.key} />)}
             <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className={`${s.icon} ${s.hideMobile}`} aria-label="Instagram"><IconInstagram /></a>
             <LangSwitch className={s.hideMobile} />
+            {SHOP_OPEN && <CartLink />}
             <button className={s.icon} onClick={() => setSearch(true)} aria-label={t("nav.search")}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="2.4" d="M10.5 3a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM16 16l5 5" /></svg>
             </button>

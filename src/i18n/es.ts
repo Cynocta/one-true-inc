@@ -6,6 +6,8 @@ export const es = {
   "nav.tickets": "Boletas",
   "nav.contact": "Contacto",
   "nav.story": "Historia",
+  "nav.shop": "Tienda",
+  "nav.cart": "Carrito",
   "promo.presale": "Preventa: camiseta del 2do aniversario",
   "nav.search": "Buscar",
   "nav.home": "Inicio",

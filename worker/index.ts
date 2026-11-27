@@ -1,0 +1,492 @@
+/**
+ * Worker del sitio completo (rama develop).
+ *  GET  /api/availability?evento=slug   cupos por zona, precio vigente y sillas/palcos ocupados
+ *  POST /api/orders                     crea la orden en el servidor (precio + reserva). El navegador
+ *                                       solo dice QUÉ quiere; el precio y el cupo los decide Postgres.
+ *  GET  /api/shop/catalog               tienda: precio y disponibles por talla, preventa y métodos de envío
+ *  POST /api/shop/orders                tienda: crea el pedido (precio + envío + reserva de stock)
+ *  GET  /api/orders/:id[?tx=]           estado de la orden o pedido (sin datos personales). Con ?tx= el
+ *                                       Worker consulta esa transacción en la API de Wompi y la aplica
+ *                                       (nunca se cree lo que diga el navegador).
+ *  POST /api/orders/:id/pay             nueva referencia de pago + firma de integridad para el Widget
+ *  cron (wrangler.jsonc)                vence órdenes y libera reservas
+ *  Todo lo demás lo sirven los archivos estáticos (Next.js export en ./out).
+ *
+ * SQL: supabase/migrations/0002 (boletería), 0003 (tienda), 0004 (pagos). Solo service_role.
+ * Plan completo: docs/plan-pagos-wompi.md.
+ *
+ * Config (vars en wrangler.jsonc):
+ *  SUPABASE_URL         proyecto de Supabase (nube o el del VPS)
+ *  WOMPI_API_URL        https://sandbox.wompi.co/v1 o https://production.wompi.co/v1
+ *  WOMPI_PUBLIC_KEY     pub_test_… / pub_prod_… (es pública: va al navegador). Vacía = pagos apagados.
+ * Secretos (npx wrangler secret put NOMBRE; en local, archivo .dev.vars):
+ *  SUPABASE_SECRET_KEY  llave secreta del proyecto (sb_secret_...). Sin ella la API responde 503.
+ *  WOMPI_INTEGRITY_SECRET  test_integrity_… / prod_integrity_… para firmar el monto. Obligatorio para cobrar.
+ *  WOMPI_EVENTS_SECRET  test_events_… / prod_events_… para validar el webhook. Obligatorio para el webhook.
+ *  IP_SALT              sal para el hash de IP (opcional)
+ * Alertas al equipo (Telegram, ops_events): ver worker/ops.ts y docs/monitoreo.md.
+ *
+ *  POST /api/wompi/webhook              avisos de Wompi (transaction.updated), firmados con el secreto de eventos
+ *  GET  /api/health                     200 si la base responde, 503 si no (lo vigila Uptime Kuma)
+ */
+import { dbAlertCode, notify, notifyPaymentAlerts, supabaseHeaders } from "./ops";
+
+declare global {
+  interface Env {
+    SUPABASE_URL: string;
+    SUPABASE_SECRET_KEY?: string;
+    IP_SALT?: string;
+    WOMPI_API_URL?: string;
+    WOMPI_PUBLIC_KEY?: string;
+    WOMPI_INTEGRITY_SECRET?: string;
+    WOMPI_EVENTS_SECRET?: string;
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLUG_RE = /^[a-z0-9-]{1,60}$/;
+const UNIT_RE = /^[A-Z]{1,2}[0-9]{1,3}$/;
+
+/** Errores que lanza Postgres (raise exception '...') → código HTTP */
+const DB_ERRORS: Record<string, number> = {
+  event_closed: 410, zone: 422, no_phase: 410, units: 422, qty: 422, max: 422, buyer: 422, consent: 422,
+  addon: 422, unit_taken: 409, sold_out: 409, addon_sold_out: 409, rate: 429,
+  items: 422, sku: 422, shipping: 422, address: 422, out_of_stock: 409, preorder_full: 409,
+  already_paid: 409, expired: 410, amount: 422, attempts: 429, reference: 404, tx: 422,
+};
+const TX_RE = /^[0-9A-Za-z-]{5,64}$/;
+const SKU_RE = /^[A-Z0-9-]{2,40}$/;
+
+const json = (data: unknown, status = 200, cache = "no-store") =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, "x-content-type-options": "nosniff" },
+  });
+
+export default {
+  async fetch(req, env, ctx): Promise<Response> {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    try {
+      return await route(req, url, env);
+    } catch (e) {
+      // Cualquier error no controlado: respuesta genérica al cliente y alerta al equipo
+      const path = url.pathname.replace(/\/[0-9a-f-]{36}(?=\/|$)/gi, "/:id");
+      console.error("unhandled", path, String(e));
+      ctx.waitUntil(notify(env, { code: "api.exception", key: `${req.method} ${path}`, message: `${req.method} ${path}: ${String(e).slice(0, 300)}` }));
+      return json({ error: "server" }, 500);
+    }
+  },
+
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(cron(env));
+  },
+} satisfies ExportedHandler<Env>;
+
+async function route(req: Request, url: URL, env: Env): Promise<Response> {
+    const path = url.pathname.replace(/\/+$/, "");
+
+    if (path === "/api/health") return health(env);
+    if (path === "/api/wompi/webhook") {
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      return wompiWebhook(req, env);
+    }
+    if (path === "/api/availability") {
+      if (req.method !== "GET") return json({ error: "method" }, 405);
+      return availability(url, env);
+    }
+    if (path === "/api/orders") {
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      return createOrder(req, env);
+    }
+    if (path === "/api/shop/catalog") {
+      if (req.method !== "GET") return json({ error: "method" }, 405);
+      return shopCatalog(env);
+    }
+    if (path === "/api/shop/orders") {
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      return createShopOrder(req, env);
+    }
+    const pay = path.match(/^\/api\/orders\/([^/]+)\/pay$/);
+    if (pay) {
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      return startPayment(req, pay[1], env);
+    }
+    const m = path.match(/^\/api\/orders\/([^/]+)$/);
+    if (m) {
+      if (req.method !== "GET") return json({ error: "method" }, 405);
+      return getOrder(m[1], url.searchParams.get("tx"), env);
+    }
+    return json({ error: "not_found" }, 404);
+}
+
+/* ---------- Tareas programadas (cada 5 min) ---------- */
+
+async function cron(env: Env): Promise<void> {
+  if (!env.SUPABASE_SECRET_KEY) return;
+  try {
+    const r = await rpc(env, "checkout_expire_orders", {});
+    if (!r.ok) throw new Error(`checkout_expire_orders ${r.status} ${(await r.text()).slice(0, 200)}`);
+
+    // Pagos que el banco no ha resuelto en más de una hora (un aviso por pedido)
+    const p = await rpc(env, "ops_pending_payments", { p_minutes: 60 });
+    if (p.ok) {
+      for (const x of (await p.json()) as { order_id: string; number: string; reference: string; method: string | null; since: string }[]) {
+        await notify(env, { code: "payment.pending_long", order: { id: x.order_id, number: x.number }, data: { referencia: x.reference, medio: x.method, desde: x.since } });
+      }
+    }
+
+    // Latido para Uptime Kuma: si deja de llegar, Kuma avisa que el cron murió
+    if (env.ALERT_HEARTBEAT_URL) await fetch(env.ALERT_HEARTBEAT_URL, { signal: AbortSignal.timeout(5000) }).catch(() => {});
+  } catch (e) {
+    console.error("cron", String(e));
+    await notify(env, { code: "cron.failed", key: "cron", message: String(e).slice(0, 300) });
+  }
+}
+
+/* ---------- Salud (Uptime Kuma) ---------- */
+
+async function health(env: Env): Promise<Response> {
+  const started = Date.now();
+  let db = false;
+  try {
+    if (env.SUPABASE_SECRET_KEY) {
+      const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/ops_ping`, { method: "POST", headers: supabaseHeaders(env), body: "{}", signal: AbortSignal.timeout(4000) });
+      db = r.ok;
+    }
+  } catch { db = false; }
+  return json({ ok: db, db, payments: !!(env.WOMPI_PUBLIC_KEY && env.WOMPI_INTEGRITY_SECRET), webhook: !!env.WOMPI_EVENTS_SECRET, ms: Date.now() - started }, db ? 200 : 503);
+}
+
+/* ---------- Webhook de Wompi ---------- */
+
+/**
+ * Wompi firma cada evento: SHA256(valores de signature.properties en orden + timestamp + secreto de eventos).
+ * Firma mala → 401 y alerta. Referencia que no es nuestra → 200 sin hacer nada (Wompi deja de insistir).
+ * Error de base → 500 para que Wompi reintente.
+ */
+async function wompiWebhook(req: Request, env: Env): Promise<Response> {
+  if (!env.WOMPI_EVENTS_SECRET || !env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
+  if (Number(req.headers.get("content-length") || 0) > 64_000) return json({ error: "too_large" }, 413);
+
+  type WompiEvent = {
+    event?: string; environment?: string; timestamp?: number | string;
+    data?: { transaction?: Record<string, unknown> };
+    signature?: { properties?: string[]; checksum?: string };
+  };
+  let ev: WompiEvent;
+  try { ev = await req.json(); } catch { return json({ error: "json" }, 400); }
+
+  const props = ev?.signature?.properties;
+  const given = String(ev?.signature?.checksum ?? req.headers.get("x-event-checksum") ?? "").toLowerCase();
+  let valid = false;
+  if (Array.isArray(props) && props.length && props.length <= 10 && ev.timestamp != null && /^[0-9a-f]{64}$/.test(given)) {
+    const values = props.map((p) => String(p).split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), ev.data));
+    if (values.every((v) => v !== undefined && v !== null)) {
+      const expected = await sha256(values.map(String).join("") + String(ev.timestamp) + env.WOMPI_EVENTS_SECRET);
+      valid = safeEqual(expected, given);
+    }
+  }
+  if (!valid) {
+    const ip = req.headers.get("cf-connecting-ip") || "?";
+    await notify(env, { code: "webhook.bad_signature", key: ip, data: { ip, evento: ev?.event ?? "?", referencia: String(ev?.data?.transaction?.reference ?? "?") } });
+    return json({ error: "signature" }, 401);
+  }
+
+  if (ev.event !== "transaction.updated") return json({ ok: true, ignored: "event" });
+  // Un evento de producción no se aplica en develop ni al revés
+  const expectedEnv = (env.WOMPI_PUBLIC_KEY ?? "").startsWith("pub_prod_") ? "prod" : "test";
+  if (ev.environment && ev.environment !== expectedEnv) return json({ ok: true, ignored: "environment" });
+
+  const r = await rpc(env, "confirm_payment", { p_tx: ev.data?.transaction ?? {}, p_source: "webhook", p_order: null });
+  if (!r.ok) {
+    const err = (await r.json().catch(() => ({}))) as { message?: string };
+    if (err.message === "reference" || err.message === "tx") return json({ ok: true, ignored: err.message });
+    await notify(env, { code: dbAlertCode(r.status), key: "confirm_payment", message: `webhook → confirm_payment ${r.status} ${err.message ?? ""}`, data: { referencia: String(ev.data?.transaction?.reference ?? "?") } });
+    return json({ error: "retry" }, 500);
+  }
+  await notifyPaymentAlerts(env, (await r.json()) as { alerts?: string[]; id?: string; number?: string }, "webhook");
+  return json({ ok: true });
+}
+
+/** Comparación en tiempo constante (no revela cuántos caracteres coinciden) */
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/* ---------------------------------------------------------------------- */
+
+async function availability(url: URL, env: Env): Promise<Response> {
+  const slug = url.searchParams.get("evento") ?? "";
+  if (!SLUG_RE.test(slug)) return json({ error: "event" }, 400);
+  if (!env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
+  const r = await rpc(env, "checkout_availability", { p_event: slug });
+  if (!r.ok) return dbError(env, r, "checkout_availability");
+  const data = await r.json();
+  if (data === null) return json({ error: "not_found" }, 404);
+  // Caché corta en el borde: el mapa no necesita precisión al segundo (la reserva sí la valida Postgres)
+  return json(data, 200, "public, max-age=5");
+}
+
+type BuyerInput = { name?: string; email?: string; phone?: string; docType?: string; doc?: string; consent?: boolean; terms?: boolean; news?: boolean };
+
+interface CommonBody {
+  buyer?: BuyerInput;
+  replace?: string; // orden anterior del mismo navegador (volvió atrás y cambió algo)
+  utm?: Record<string, string>;
+  website?: string; // honeypot: los humanos no lo ven
+}
+
+interface OrderBody extends CommonBody {
+  event?: string;
+  zone?: string;
+  units?: string[];
+  qty?: number;
+  addons?: Record<string, number>;
+}
+
+interface ShopOrderBody extends CommonBody {
+  items?: { sku?: string; qty?: number }[];
+  shipping?: { method?: string; address?: string; details?: string; city?: string; department?: string };
+}
+
+/**
+ * Lo común a crear órdenes de tienda y boletería: solo desde nuestro sitio, JSON pequeño,
+ * honeypot, comprador normalizado, utm y hash de IP. Devuelve una Response si hay que cortar.
+ */
+async function readOrderRequest<T extends CommonBody>(req: Request, env: Env) {
+  // Otro origen no puede abrir reservas a nombre del navegador
+  const origin = req.headers.get("origin");
+  if (origin && origin !== new URL(req.url).origin) return json({ error: "origin" }, 403);
+  if (!(req.headers.get("content-type") || "").includes("application/json")) return json({ error: "content_type" }, 415);
+  if (Number(req.headers.get("content-length") || 0) > 8_000) return json({ error: "too_large" }, 413);
+
+  let body: T;
+  try { body = await req.json(); } catch { return json({ error: "json" }, 400); }
+  if (!body || typeof body !== "object" || body.website) return json({ error: "server" }, 400);
+
+  const b = body.buyer ?? {};
+  const phone = normalizePhone(b.phone);
+  if (!phone) return json({ error: "buyer", field: "phone" }, 422);
+  const buyer = {
+    name: clean(b.name, 80),
+    email: (b.email ?? "").trim().toLowerCase().slice(0, 254),
+    phone,
+    doc_type: b.docType === "PP" ? "PA" : clean(b.docType, 3), // el front llama "PP" al pasaporte
+    doc: (b.doc ?? "").replace(/[^0-9A-Za-z]/g, "").slice(0, 12),
+    consent: b.consent === true,
+    terms: b.terms === true,
+    news: b.news === true,
+  };
+  const replace = body.replace && UUID_RE.test(body.replace) ? body.replace : null;
+  const utm = body.utm && typeof body.utm === "object"
+    ? Object.fromEntries(Object.entries(body.utm).slice(0, 8).map(([k, v]) => [clean(k, 30), clean(String(v), 120)]))
+    : null;
+
+  if (!env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
+  const ipHash = await sha256((req.headers.get("cf-connecting-ip") || "0.0.0.0") + (env.IP_SALT || "onetrue-checkout"));
+  return { body, buyer, replace, utm, ipHash };
+}
+
+async function createOrder(req: Request, env: Env): Promise<Response> {
+  const read = await readOrderRequest<OrderBody>(req, env);
+  if (read instanceof Response) return read;
+  const { body, buyer, replace, utm, ipHash } = read;
+
+  const event = String(body.event ?? "");
+  const zone = String(body.zone ?? "");
+  if (!SLUG_RE.test(event) || !SLUG_RE.test(zone)) return json({ error: "zone" }, 422);
+
+  const units = Array.isArray(body.units) ? body.units.slice(0, 20).map((u) => String(u).toUpperCase()).filter((u) => UNIT_RE.test(u)) : [];
+  const qty = Number.isInteger(body.qty) ? Math.max(0, Math.min(Number(body.qty), 50)) : null;
+
+  const addons: Record<string, number> = {};
+  for (const [k, v] of Object.entries(body.addons ?? {}).slice(0, 10)) {
+    if (SLUG_RE.test(k) && Number.isInteger(v) && v > 0 && v <= 20) addons[k] = v;
+  }
+
+  const r = await rpc(env, "checkout_create_order", {
+    p_event: event,
+    p_zone: zone,
+    p_units: units.length ? units : null,
+    p_qty: qty,
+    p_addons: addons,
+    p_buyer: buyer,
+    p_replace: replace,
+    p_utm: utm,
+    p_ip_hash: ipHash,
+  });
+  if (!r.ok) return dbError(env, r, "checkout_create_order");
+  return json(await r.json(), 201);
+}
+
+/* ---------- Tienda ---------- */
+
+async function shopCatalog(env: Env): Promise<Response> {
+  if (!env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
+  const r = await rpc(env, "shop_catalog", {});
+  if (!r.ok) return dbError(env, r, "shop_catalog");
+  // Caché corta: tallas agotadas al segundo no hacen falta (el pedido lo valida Postgres)
+  return json(await r.json(), 200, "public, max-age=10");
+}
+
+async function createShopOrder(req: Request, env: Env): Promise<Response> {
+  const read = await readOrderRequest<ShopOrderBody>(req, env);
+  if (read instanceof Response) return read;
+  const { body, buyer, replace, utm, ipHash } = read;
+
+  const items = (Array.isArray(body.items) ? body.items.slice(0, 10) : [])
+    .map((i) => ({ sku: String(i?.sku ?? "").toUpperCase(), qty: Number(i?.qty) }))
+    .filter((i) => SKU_RE.test(i.sku) && Number.isInteger(i.qty) && i.qty > 0 && i.qty <= 20);
+  if (!items.length) return json({ error: "items" }, 422);
+
+  const sh = body.shipping ?? {};
+  const shipping = {
+    method: clean(sh.method, 30),
+    address: clean(sh.address, 120),
+    details: clean(sh.details, 120),
+    city: clean(sh.city, 60),
+    department: clean(sh.department, 60),
+  };
+
+  const r = await rpc(env, "shop_create_order", {
+    p_items: items,
+    p_buyer: buyer,
+    p_shipping: shipping,
+    p_replace: replace,
+    p_utm: utm,
+    p_ip_hash: ipHash,
+  });
+  if (!r.ok) return dbError(env, r, "shop_create_order");
+  return json(await r.json(), 201);
+}
+
+async function getOrder(id: string, tx: string | null, env: Env): Promise<Response> {
+  if (!UUID_RE.test(id)) return json({ error: "not_found" }, 404);
+  if (!env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
+  const r = await rpc(env, "checkout_get_order", { p_id: id });
+  if (!r.ok) return dbError(env, r, "checkout_get_order");
+  const order = (await r.json()) as { status?: string } | null;
+  if (order === null) return json({ error: "not_found" }, 404);
+
+  // La pantalla de resultado trae el id de la transacción que le dio Wompi. No se le cree:
+  // se consulta a Wompi y Postgres verifica que la referencia sea de ESTA orden y que el monto cuadre.
+  if (tx && TX_RE.test(tx) && order.status !== "paid") {
+    const verified = await verifyTransaction(env, tx, id);
+    if (verified) return json(verified);
+  }
+  return json(order);
+}
+
+/** Consulta una transacción en Wompi y la aplica con confirm_payment. null si no se pudo. */
+async function verifyTransaction(env: Env, tx: string, orderId: string | null): Promise<unknown | null> {
+  const api = env.WOMPI_API_URL || "https://sandbox.wompi.co/v1";
+  let data: Record<string, unknown> | undefined;
+  try {
+    const w = await fetch(`${api}/transactions/${encodeURIComponent(tx)}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+    if (!w.ok) {
+      if (w.status >= 500 || w.status === 429) await notify(env, { code: "api.wompi_down", key: "transactions", message: `GET /transactions → ${w.status}` });
+      return null;
+    }
+    data = ((await w.json()) as { data?: Record<string, unknown> }).data;
+  } catch (e) {
+    await notify(env, { code: "api.wompi_down", key: "transactions", message: `GET /transactions → ${String(e).slice(0, 200)}` });
+    return null;
+  }
+  if (!data || String(data.id) !== tx) return null;
+
+  const r = await rpc(env, "confirm_payment", { p_tx: data, p_source: orderId ? "verify" : "reconcile", p_order: orderId });
+  if (!r.ok) {
+    const err = (await r.json().catch(() => ({}))) as { message?: string };
+    if (err.message !== "reference") {
+      await notify(env, { code: dbAlertCode(r.status), key: "confirm_payment", message: `verificación → confirm_payment ${r.status} ${err.message ?? ""}` });
+    }
+    return null;
+  }
+  const res = (await r.json()) as { alerts?: string[]; id?: string; number?: string };
+  await notifyPaymentAlerts(env, res, "verificación");
+  return res;
+}
+
+/** Nuevo intento de pago: referencia única + firma de integridad para el Widget de Wompi. */
+async function startPayment(req: Request, id: string, env: Env): Promise<Response> {
+  const origin = req.headers.get("origin");
+  if (origin && origin !== new URL(req.url).origin) return json({ error: "origin" }, 403);
+  if (!UUID_RE.test(id)) return json({ error: "not_found" }, 404);
+  if (!env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
+  if (!env.WOMPI_PUBLIC_KEY || !env.WOMPI_INTEGRITY_SECRET) return json({ error: "payments_off" }, 503);
+
+  const r = await rpc(env, "checkout_start_payment", { p_id: id });
+  if (!r.ok) return dbError(env, r, "checkout_start_payment");
+  const p = (await r.json()) as {
+    reference: string; amount_in_cents: number; currency: string; expires_at: string; kind: string; number: string;
+    customer: Record<string, string | null>; ship_to: Record<string, string | null> | null;
+  } | null;
+  if (!p) return json({ error: "not_found" }, 404);
+
+  // Wompi pide la fecha en ISO 8601 UTC. Firma: referencia + monto + moneda + expiración + secreto
+  const expirationTime = new Date(p.expires_at).toISOString();
+  const integrity = await sha256(`${p.reference}${p.amount_in_cents}${p.currency}${expirationTime}${env.WOMPI_INTEGRITY_SECRET}`);
+
+  return json({
+    publicKey: env.WOMPI_PUBLIC_KEY,
+    reference: p.reference,
+    amountInCents: p.amount_in_cents,
+    currency: p.currency,
+    expirationTime,
+    signature: { integrity },
+    number: p.number,
+    kind: p.kind,
+    customer: p.customer,
+    shipTo: p.ship_to,
+  });
+}
+
+/** Traduce el error de Postgres a una respuesta que el front entiende. */
+async function dbError(env: Env, r: Response, fn: string): Promise<Response> {
+  const err = (await r.json().catch(() => ({}))) as { message?: string; details?: string };
+  const code = err.message ?? "";
+  if (code in DB_ERRORS) return json(err.details ? { error: code, detail: err.details } : { error: code }, DB_ERRORS[code]);
+  console.error("supabase", fn, r.status, code);
+  // Un error que no es una regla de negocio: la base falla o la función tiene un bug
+  await notify(env, { code: dbAlertCode(r.status), key: fn, message: `${fn} → ${r.status} ${code.slice(0, 200)}` });
+  return json({ error: "server" }, 502);
+}
+
+/** Llama una función de Postgres por la API REST de Supabase con la llave secreta. */
+async function rpc(env: Env, fn: string, args: Record<string, unknown>): Promise<Response> {
+  try {
+    return await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: supabaseHeaders(env),
+      body: JSON.stringify(args),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (e) {
+    // Sin conexión con la base (caída, DNS, tiempo agotado)
+    await notify(env, { code: "api.supabase_down", key: "connection", message: `${fn}: ${String(e).slice(0, 200)}` });
+    throw e;
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+
+function clean(v: string | undefined, max: number): string | null {
+  const s = (v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  return s ? s.slice(0, max) : null;
+}
+
+/** Celular colombiano en E.164 (+573XXXXXXXXX). */
+function normalizePhone(v?: string): string | null {
+  let d = (v ?? "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("57")) d = d.slice(2);
+  return /^3\d{9}$/.test(d) ? `+57${d}` : null;
+}
+
+async function sha256(s: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

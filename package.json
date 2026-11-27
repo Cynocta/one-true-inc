@@ -7,7 +7,9 @@
     "dev:turbo": "next dev -p 3000",
     "build": "next build",
     "start": "npx serve out -l 3000",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit && tsc -p worker/tsconfig.json",
+    "preview": "npm run build && wrangler dev --port 8787",
+    "cf-types": "wrangler types worker/worker-configuration.d.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

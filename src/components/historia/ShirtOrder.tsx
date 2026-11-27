@@ -3,7 +3,9 @@
 import { MinusIcon, PlusIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
-import { SHOP_WHATSAPP_PHONE, SOCIAL } from "@/data/site";
+import Link from "next/link";
+import { SHOP_OPEN, SHOP_WHATSAPP_PHONE, SOCIAL } from "@/data/site";
+import { href } from "@/lib/format";
 import type { Lang } from "@/i18n/config";
 import { SHIRT } from "./data";
 import s from "./gazette.module.css";
@@ -20,6 +22,8 @@ const COPY = {
     more: "Agregar una",
     total: "Total",
     order: "Pedir por WhatsApp",
+    buy: "Comprar en la tienda",
+    buyTerms: "Pagas en línea y te la enviamos a tu casa.",
     terms: "El pago y el envío se acuerdan por WhatsApp.",
     needSize: "Elige tu talla para continuar.",
     copied: "Copiamos tu pedido. Pégalo en el chat de WhatsApp que se abrió.",
@@ -43,6 +47,8 @@ const COPY = {
     more: "Add one",
     total: "Total",
     order: "Order on WhatsApp",
+    buy: "Buy in the shop",
+    buyTerms: "Pay online and we ship it to your door.",
     terms: "Payment and shipping are arranged on WhatsApp.",
     needSize: "Pick your size to continue.",
     copied: "We copied your order. Paste it in the WhatsApp chat that just opened.",
@@ -160,11 +166,20 @@ export function ShirtOrder({ lang }: { lang: Lang }) {
               <span className={s.qtyTotal}>{t.total}: <b>${total}</b></span>
             </div>
 
-            <button type="button" className={s.orderBtn} onClick={order}>
-              <WhatsappLogoIcon size={22} weight="bold" aria-hidden />
-              {t.order}
-            </button>
-            <p className={s.terms}>{t.terms}</p>
+            {SHOP_OPEN ? (
+              <>
+                <Link href={href(lang, "tienda/camiseta-2do-aniversario")} className={s.orderBtn}>{t.buy} →</Link>
+                <p className={s.terms}>{t.buyTerms}</p>
+              </>
+            ) : (
+              <>
+                <button type="button" className={s.orderBtn} onClick={order}>
+                  <WhatsappLogoIcon size={22} weight="bold" aria-hidden />
+                  {t.order}
+                </button>
+                <p className={s.terms}>{t.terms}</p>
+              </>
+            )}
 
             <div aria-live="polite">
               {status === "needSize" && <p className={s.formError}>{t.needSize}</p>}

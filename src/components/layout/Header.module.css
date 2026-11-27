@@ -43,3 +43,5 @@
   .left, .right .link, .hideMobile { display: none; }
   .logo { padding: 0; }
 }
+.cart { position: relative; }
+.cartBadge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red); color: var(--white); font: 700 11px/18px var(--font-body); text-align: center; }
