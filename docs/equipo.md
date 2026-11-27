@@ -4,8 +4,8 @@ Actualizado: 2026-11-27 · Prioridad: **la primera entrega es la tienda en líne
 
 | Persona | Se encarga de |
 |---|---|
-| **Diego** | **Integración y back**: base de datos (Supabase), Worker (`/api/*`), pagos (Wompi), seguridad, alertas, despliegues y entorno de pruebas. |
-| **Mateo** | **Front**: todo lo que se ve y se usa en el navegador (sitio público, tienda, checkout, panel), diseño, responsive, accesibilidad y contenido visual. |
+| **Diego** | **Wompi e integración**: pagos, base de datos (Supabase), Worker (`/api/*`), seguridad, despliegues y salida a producción. |
+| **Mateo** | **Front, contenido y calidad**: sitio, tienda, checkout y panel (diseño, responsive, accesibilidad), plantillas de correo, páginas legales, pruebas de punta a punta, analítica y contacto con One True por el contenido. |
 
 ---
 
@@ -18,7 +18,9 @@ Actualizado: 2026-11-27 · Prioridad: **la primera entrega es la tienda en líne
 | `wrangler.jsonc`, `.github/workflows/`, `public/_headers` | Diego | Despliegue, entorno de pruebas, encabezados de seguridad |
 | `src/components/**/api.ts`, `checkout/wompi.ts`, `admin/auth/session.ts`, `shop/cart.ts` | Diego | La "costura" entre front y back: llamadas a la API, Widget de Wompi, sesión, carrito |
 | `src/app/`, `src/components/` (lo visual), `*.module.css`, `globals.css` | Mateo | Páginas, componentes, estilos, animaciones |
-| `src/data/`, `public/` | Mateo (contenido) | Textos, fotos y datos del sitio estático |
+| `src/data/`, `public/` | Mateo (contenido) | Textos, fotos y datos del sitio estático (incluye páginas legales) |
+| `emails/` | Mateo (diseño) · Diego (envío) | Plantillas HTML de los correos |
+| `e2e/` | Mateo | Pruebas de punta a punta con Playwright |
 | `docs/` | Los dos | Cada uno actualiza lo suyo |
 
 **Regla de la costura:** si una pantalla necesita un dato nuevo o una acción nueva, Mateo lo pide y Diego agrega la función SQL, la ruta del Worker y el tipo en el `api.ts`. Mateo no llama a Supabase directo ni decide precios, stock o permisos en el navegador: eso lo decide siempre el servidor.
@@ -45,54 +47,63 @@ Actualizado: 2026-11-27 · Prioridad: **la primera entrega es la tienda en líne
 
 ---
 
-## 3. Lo que falta
+## 3. Lo que falta (reparto ajustado: Diego se concentra en Wompi)
 
-### 3.1 Integración y back — Diego
+Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo lo que no toca dinero, base de datos ni secretos**: contenido, correos, páginas legales, pruebas de punta a punta, analítica y el trato con One True por el contenido.
 
-**Para abrir la tienda (primera entrega)**
-- [ ] Montar el entorno de pruebas: proyecto Supabase `onetrue-pruebas`, llaves sandbox de Wompi, bot de Telegram, secretos del Worker, primer despliegue y primer owner ([guía](entorno-desarrollo.md)).
-- [ ] Probar pagos reales en sandbox: tarjeta, PSE, Nequi, webhook, pestaña cerrada, reserva vencida.
-- [ ] **Correo de confirmación** al comprador (pedido, tallas, envío) y aviso de venta a One True. Falta elegir proveedor: Cloudflare Email, Resend u otro.
-- [ ] **Aviso de envío** al comprador cuando se marca "enviado" con la guía (correo o WhatsApp).
-- [ ] **Conciliación** (etapa 4): cron que consulta en Wompi los pedidos pendientes por referencia, con llave privada, por si se perdió un webhook.
-- [ ] Registro de **devoluciones** hechas en Wompi (pedido → `refunded`).
-- [ ] Reportes para liquidar la participación de Cynocta (ventas de tienda separadas de boletas).
-- [ ] Reemplazar los **valores provisionales** cuando One True decida: envío (15.000 COP), recoger en punto físico, preventa (cupo 30).
-- [ ] Contenido legal en la tabla `pages` (términos, envíos, cambios y devoluciones, privacidad) y la ruta para leerlo.
-- [ ] Salida a producción: proyecto Supabase de producción, llaves `pub_prod_…`, URL de eventos de producción, configuración del Worker para `onetrueinc.com`, compra real de bajo valor y devolución.
+| Se movió a Mateo | Por qué puede ir por fuera de Diego |
+|---|---|
+| Plantillas de los correos (confirmación, envío, aviso de venta) | Es HTML y diseño; Diego solo conecta el envío |
+| Páginas legales con su contenido | Van como contenido estático, no hace falta base |
+| Pruebas de punta a punta (Playwright) y correr la lista de pruebas sandbox | Usa el sitio como un comprador; no toca el código de pagos |
+| Pedir y organizar el contenido de One True | Medidas, fotos, textos, reglas de envío |
+| Resumen de ventas de la tienda en el panel | Usa la API que ya existe (exportar) |
+| Analítica, SEO, sitemap | Todo es front |
+| Bot y grupo de Telegram | Se crean en la app; el token se pasa a Diego por el gestor de contraseñas |
 
-**Después (boletería y otros)**
-- [ ] Boletería con Wompi: emisión de boletas con QR al pagar, envío por correo y `scan_ticket` para la puerta.
-- [ ] API real para las secciones de boletería del panel (Resumen, Ventas, Compradores, Puerta).
-- [ ] Decidir si eventos, peleadores y noticias pasan del sitio estático (`src/data`) a la base, y cómo se actualiza el sitio.
-- [ ] Formulario de contacto: hoy no envía nada (`ContactForm.tsx` tiene un TODO).
-- [ ] Monitoreo M2–M4: errores de JavaScript del navegador, Uptime Kuma en el VPS, resumen diario y Sentry/GlitchTip si hace falta.
-- [ ] Migrar Supabase al VPS cuando esté listo (solo cambian URL y llave).
-- [ ] PayPal para compradores internacionales y PPV, si entra.
+### 3.1 Diego — Wompi e integración (enfocado)
 
-### 3.2 Front — Mateo
+**Para abrir la tienda**
+- [ ] Montar el entorno de pruebas: proyecto Supabase `onetrue-pruebas`, secretos del Worker, primer despliegue y primer owner ([guía](entorno-desarrollo.md)).
+- [ ] **Wompi sandbox de punta a punta**: llaves, URL de eventos, tarjeta, PSE, Nequi, webhook, pestaña cerrada, reserva vencida. Corregir lo que salga.
+- [ ] **Conciliación** (etapa 4): cron que consulta en Wompi los pedidos pendientes por referencia, por si se perdió un webhook.
+- [ ] **Devoluciones**: registrar en el pedido las anulaciones y devoluciones hechas en Wompi (→ `refunded`, stock de vuelta).
+- [ ] **Envío de correos**: elegir proveedor (Cloudflare Email o Resend) y conectar las plantillas que haga Mateo (confirmación al comprador, aviso de envío con guía, aviso de venta a One True).
+- [ ] Ajustar envío y preventa cuando One True decida (hoy 15.000 COP y cupo 30, provisionales).
+- [ ] **Salida a producción**: Supabase de producción, llaves `pub_prod_…`, URL de eventos de producción, Worker en `onetrueinc.com`, compra real de bajo valor y devolución.
 
-**Para abrir la tienda (primera entrega)**
-- [ ] **Diseño de la tienda**: catálogo, página de producto (galería, selector de talla, agotados, "Quedan N"), carrito y checkout (formulario, envío, resumen, reloj de la reserva), página de resultado del pago (aprobado / pendiente / rechazado / vencido). Hoy es funcional pero básico.
-- [ ] **Tabla de medidas** en la página de producto. El dato falta en la hoja de la tienda; pedirlo a One True.
-- [ ] Fotos de producto con fondo uniforme. Hoy son fotos de ambiente recortadas con `cover`.
-- [ ] Estados vacíos, de carga y de error con buen diseño (sin conexión, agotado, preventa llena, reserva vencida).
-- [ ] Revisión en celular de todo el flujo de compra, más accesibilidad: foco, teclado, contraste y lectores de pantalla.
-- [ ] Textos en inglés de la tienda y el checkout (revisar `src/components/shop/copy.ts`).
-- [ ] **Páginas legales**: términos, envíos, cambios y devoluciones, privacidad. Hoy el pie de página enlaza a `#`.
-- [ ] **Panel**:
-  - Diseño de login y TOTP, Pedidos (tabla, filtros, detalle), Inventario, Alertas y Personal.
-  - El encabezado del panel todavía muestra el evento de boletería en las secciones de tienda.
-  - Versión móvil para despachar desde el celular.
-- [ ] SEO e imágenes para compartir (OG) de la tienda y los productos.
+**Después**
+- [ ] Boletería con Wompi: boletas con QR al pagar, envío y `scan_ticket` para la puerta.
+- [ ] API de las secciones de boletería del panel.
+- [ ] Endpoint para errores de JavaScript del navegador (`/api/ops/client-error`), Uptime Kuma y migración al VPS.
+- [ ] PayPal y PPV, si entran.
+
+### 3.2 Mateo — front, contenido, correos y pruebas
+
+**Para abrir la tienda**
+- [ ] **Diseño de la tienda**: catálogo, producto (galería, tallas, agotados, "Quedan N"), carrito y checkout (formulario, envío, resumen, reloj de la reserva), resultado del pago (aprobado, pendiente, rechazado, vencido). Hoy funciona, pero el diseño es básico.
+- [ ] **Tabla de medidas** en el producto y fotos con fondo uniforme.
+- [ ] Estados vacíos, de carga y de error; revisión en celular; accesibilidad (foco, teclado, contraste); textos en inglés (`src/components/shop/copy.ts`).
+- [ ] **Páginas legales con contenido**: términos, envíos, cambios y devoluciones (derecho de retracto, Ley 1480), privacidad (Ley 1581). Van como contenido estático en `src/data/` y se enlazan desde el pie de página, que hoy apunta a `#`. Los textos los valida One True.
+- [ ] **Plantillas de correo** en HTML (carpeta `emails/`): confirmación del pedido, pedido enviado (con transportadora y guía), aviso de venta para One True. Deben verse bien en Gmail y Outlook en celular. Diego las conecta al envío.
+- [ ] **Diseño del panel**: login y TOTP, Pedidos (tabla, filtros, detalle), Inventario, Alertas, Personal. El encabezado del panel no debe mostrar el evento de boletería en las secciones de tienda, y el panel debe servir en celular para despachar.
+- [ ] **Resumen de la tienda en el panel** (solo admin): ventas por día, por producto y por talla, medio de pago y total para liquidar la participación de Cynocta. Se arma con la API de exportar que ya existe; si hace falta un dato que no trae, pedírselo a Diego.
+- [ ] **Pruebas de punta a punta con Playwright** (en `e2e/`): catálogo → producto → carrito → checkout → resultado, más agotados, preventa llena y reserva vencida. Que corran contra `pruebas.onetrueinc.com`.
+- [ ] **Probar en sandbox** cuando el entorno esté arriba: correr la lista de [entorno-desarrollo.md](entorno-desarrollo.md#lista-de-pruebas-de-pagos-sandbox) y reportar en un issue lo que falle.
+- [ ] SEO e imágenes OG de tienda y productos, `sitemap.xml` y `robots.txt`; analítica sin cookies (Cloudflare Web Analytics).
+- [ ] **Telegram**: crear el bot (@BotFather) y el grupo "OneTrue · Alertas" con el equipo; pasar token e id a Diego por el gestor de contraseñas.
+- [ ] **Contenido con One True**: ser el punto de contacto para medidas, fotos, stock por talla, textos legales, reglas de envío y preventa, y quién despacha. Llevar la lista en un issue.
 
 **Después**
 - [ ] Checkout de boletas con el Widget de Wompi, cuando Diego exponga el pago de boletas.
-- [ ] Reemplazar el contenido de ejemplo: peleadores, noticias y carteleras inventadas (`src/data`). Lo real lo entrega One True: retratos, récords, fechas.
-- [ ] Secciones de boletería del panel con datos reales, cuando exista su API.
-- [ ] Formulario de contacto con estados de envío, cuando exista el envío.
+- [ ] Contenido real en `src/data` (peleadores, noticias, carteleras).
+- [ ] Captura de errores de JavaScript en el navegador (la parte del cliente), cuando exista el endpoint.
+- [ ] Formulario de contacto: mientras no haya correo, que abra WhatsApp con el mensaje armado; luego, el envío real.
+- [ ] Secciones de boletería del panel con datos reales.
 
-### 3.3 Pendientes de One True (los pedimos los dos)
+> Si Mateo necesita tocar `worker/` o `supabase/` para algo pequeño, puede hacerlo en su rama, pero ese PR lo revisa Diego.
+
+### 3.3 Lo que hay que pedirle a One True (lo coordina Mateo)
 - [ ] Reglas de envío (tarifa, cobertura, envío gratis, recogida) y de la preventa (cupo, fecha de entrega).
 - [ ] Tabla de medidas, fotos de producto, stock por talla.
 - [ ] Textos legales y política de cambios.
