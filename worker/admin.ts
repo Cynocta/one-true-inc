@@ -18,6 +18,7 @@
  *  GET   /api/admin/shop/inventory                    stock por talla y preventa (readonly+)
  *  PATCH /api/admin/shop/inventory/:sku               fijar stock (ops+) o cupo de preventa (admin+)
  *  GET   /api/admin/alerts[?all=1]  ·  POST /api/admin/alerts/:id/resolve   (admin+)
+ *  GET   /api/admin/mails?filter=&q=&page=  ·  GET /api/admin/mails/:id   correos enviados (ops+)
  *
  * Seguridad:
  *  - Supabase Auth verifica contraseña y TOTP; sus tokens NUNCA llegan al navegador. Entre la contraseña
@@ -349,6 +350,14 @@ async function shopRoute(req: Request, path: string, url: URL, env: Env): Promis
     return call(req, env, "admin_inventory_set", { p_sku: sku, p_stock: stock, p_clear_stock: clear, p_preorder_limit: limit });
   }
   if (path === "/api/admin/alerts" && m === "GET") return call(req, env, "admin_alerts", { p_open_only: q.get("all") !== "1" });
+  // Correos enviados (ops+). El detalle trae el contenido y queda en la bitácora.
+  if (path === "/api/admin/mails" && m === "GET") {
+    const filter = ["todos", "fallidos", "rebotados", "pendientes"].includes(q.get("filter") ?? "") ? q.get("filter") : "todos";
+    const page = Math.max(0, Math.min(Number.parseInt(q.get("page") ?? "0", 10) || 0, 1000));
+    return call(req, env, "admin_mails", { p_filter: filter, p_search: (q.get("q") ?? "").slice(0, 80) || null, p_limit: 50, p_offset: page * 50 });
+  }
+  const mail = path.match(/^\/api\/admin\/mails\/(\d{1,12})$/);
+  if (mail && m === "GET") return call(req, env, "admin_mail", { p_id: Number(mail[1]) });
   const al = path.match(/^\/api\/admin\/alerts\/(\d{1,12})\/resolve$/);
   if (al && m === "POST") return call(req, env, "admin_alert_resolve", { p_id: Number(al[1]) });
   return null;

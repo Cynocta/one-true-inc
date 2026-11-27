@@ -23,6 +23,7 @@ import { PasswordCard, Staff } from "./sections/Staff";
 import { ShopOrders } from "./sections/ShopOrders";
 import { ShopInventory } from "./sections/ShopInventory";
 import { Alerts } from "./sections/Alerts";
+import { Mails } from "./sections/Mails";
 import { Sponsors } from "./sections/Sponsors";
 import { ROLE_LABEL, type Me } from "./auth/session";
 import { AdminStore, useAdmin } from "./store";
@@ -33,6 +34,7 @@ import s from "./admin.module.css";
 const NAV = [
   { id: "pedidos", label: "Pedidos tienda", icon: "M4 7h16l-1.5 12h-13zM9 7V5a3 3 0 0 1 6 0v2" },
   { id: "stock", label: "Inventario tienda", icon: "M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" },
+  { id: "correos", label: "Correos", icon: "M3 6h18v12H3zM3 7l9 6 9-6" },
   { id: "alertas", label: "Alertas", icon: "M12 3a6 6 0 0 1 6 6v4l2 3H4l2-3V9a6 6 0 0 1 6-6zM10 19a2 2 0 0 0 4 0" },
   { id: "resumen", label: "Resumen", icon: "M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z" },
   { id: "ventas", label: "Ventas", icon: "M3 17l6-6 4 4 8-8M15 7h6v6" },
@@ -64,7 +66,7 @@ export function Dashboard({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
 /** Quién ve cada sección real (las de ejemplo las ve todo el personal). El servidor vuelve a validar. */
 const RANK: Record<Me["role"], number> = { owner: 50, admin: 40, ops: 30, door: 20, readonly: 10 };
-const MIN_ROLE: Partial<Record<SectionId, Me["role"]>> = { pedidos: "ops", stock: "readonly", alertas: "admin" };
+const MIN_ROLE: Partial<Record<SectionId, Me["role"]>> = { pedidos: "ops", stock: "readonly", correos: "ops", alertas: "admin" };
 
 function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const manager = me.role === "owner" || me.role === "admin";
@@ -141,7 +143,7 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
       {/* ---------------- Contenido ---------------- */}
       <main className={s.main}>
-        <div className={s.demoBar}>Pedidos tienda, Inventario tienda, Alertas y Personal son reales. Resumen, Ventas, Inventario, Compradores y Puerta (boletería) todavía muestran datos de ejemplo.</div>
+        <div className={s.demoBar}>Pedidos tienda, Inventario tienda, Correos, Alertas y Personal son reales. Resumen, Ventas, Inventario, Compradores y Puerta (boletería) todavía muestran datos de ejemplo.</div>
 
         <header className={s.top}>
           <button className={s.burger} onClick={() => setMenu(!menu)} aria-label="Menú"><span /><span /><span /></button>
@@ -166,6 +168,7 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <motion.div key={nav + slug} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: EASE }}>
           {nav === "pedidos" && <ShopOrders me={me} />}
           {nav === "stock" && <ShopInventory me={me} />}
+          {nav === "correos" && <Mails />}
           {nav === "alertas" && <Alerts />}
           {nav === "resumen" && <Overview view={view} go={go} />}
           {nav === "ventas" && <Sales view={view} />}

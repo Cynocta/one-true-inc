@@ -9,6 +9,7 @@ Estado (2026-11-27): acceso y secciones de la tienda hechos y probados en local 
 | Pedidos tienda | ops | Lista con filtros (por despachar, revisar, sin pagar, enviados), búsqueda, detalle con comprador y dirección (abrirlo queda en bitácora), despacho: preparar → enviar con transportadora y guía → entregar / devuelto. Un pedido en revisión no se envía. Exportar pagados: admin+ (queda en bitácora). |
 | Revisiones | admin | Cerrar la revisión de un pedido (pago tardío, cobro doble, monto distinto) con una nota obligatoria. |
 | Inventario tienda | readonly ve · ops ajusta stock · admin cambia cupo de preventa | Stock físico, reservado, disponible y vendido por talla. El cupo no puede quedar debajo de lo comprometido. |
+| Correos | ops | Copia exacta de cada correo enviado (confirmación, aviso de venta, va en camino) y qué pasó después según Resend: entregado, demorado, rebotado, spam, abierto. La vista previa va en un iframe con `sandbox` vacío (el HTML no ejecuta nada ni toca la sesión). Abrir un correo queda en la bitácora. |
 | Alertas | admin | Las mismas de Telegram; marcar como resueltas. |
 | Personal | admin | Ver arriba. |
 

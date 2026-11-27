@@ -68,6 +68,7 @@ Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo l
 - [ ] **Wompi sandbox de punta a punta**: llaves, URL de eventos, tarjeta, PSE, Nequi, webhook, pestaña cerrada, reserva vencida. Corregir lo que salga.
 - [x] **Conciliación** (etapa 4): cron que consulta en Wompi por referencia los pagos sin resultado. *Hecho; falta probar con llaves reales.*
 - [x] **Devoluciones**: anulación desde Wompi automática y registro manual desde el panel (→ `refunded`, stock de vuelta). *Mateo: pulir el formulario en el detalle del pedido.*
+- [x] **Sección Correos en el panel** (`0010_correos_panel.sql`, `worker/resend.ts`): copia de cada correo y eventos de Resend (entregado, rebotado, spam, abierto) por webhook firmado; alerta si rebota. *Mateo: diseño de la sección.*
 - [x] **Envío de correos con Resend** (`worker/mail.ts`, `0009_correos.sql`): confirmación al pagar, aviso de venta a One True y "va en camino" al marcar enviado; sin duplicados, reintentos y alerta si falla; en pruebas todo va a un buzón (`MAIL_REDIRECT_TO`). *Falta: cuenta de Resend y dominio verificado.*
 - [ ] Ajustar envío y preventa cuando One True decida (hoy 15.000 COP y cupo 30, provisionales).
 - [ ] **Salida a producción**: Supabase de producción, llaves `pub_prod_…`, URL de eventos de producción, Worker en `onetrueinc.com`, compra real de bajo valor y devolución.

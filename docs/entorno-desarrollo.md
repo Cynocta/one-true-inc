@@ -45,7 +45,8 @@ En el panel de Wompi, **Desarrolladores**, ambiente de **pruebas**:
 1. Crea la cuenta en resend.com (con el correo de Cynocta).
 2. **Domains → Add domain** → `onetrueinc.com`. Como el dominio está en Cloudflare, Resend ofrece configurar los registros DNS (DKIM, SPF y MX de rebote) con un clic; si no, se copian a mano en Cloudflare → DNS. Esperar a que diga **Verified**.
 3. **API Keys → Create** con permiso *Sending access*, solo para ese dominio. Es el secreto `RESEND_API_KEY`.
-4. En `wrangler.jsonc` (pruebas): `MAIL_REDIRECT_TO` = el buzón del equipo que recibirá **todos** los correos de pruebas (así nunca le llega nada a un cliente real), `ONETRUE_SALES_EMAIL` y `MAIL_REPLY_TO` si aplica.
+4. **Webhooks → Add endpoint**: URL `https://pruebas.onetrueinc.com/api/resend/webhook`, eventos `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.opened`. Copia el **Signing secret** (`whsec_…`): es el secreto `RESEND_WEBHOOK_SECRET`. Con esto la sección Correos del panel muestra si cada correo se entregó, rebotó o lo abrieron.
+5. En `wrangler.jsonc` (pruebas): `MAIL_REDIRECT_TO` = el buzón del equipo que recibirá **todos** los correos de pruebas (así nunca le llega nada a un cliente real), `ONETRUE_SALES_EMAIL` y `MAIL_REPLY_TO` si aplica.
 
 ### 4. Valores públicos en el repo
 En `wrangler.jsonc` (rama `develop`) van los valores que **no son secretos**:
@@ -80,6 +81,10 @@ npx wrangler secret put WOMPI_PRIVATE_KEY
 
 ```bash
 npx wrangler secret put RESEND_API_KEY
+```
+
+```bash
+npx wrangler secret put RESEND_WEBHOOK_SECRET
 ```
 
 ```bash

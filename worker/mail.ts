@@ -45,11 +45,19 @@ export async function sendOrderMail(env: Env, orderId: string, kind: MailKind): 
   const mail: Mail = kind === "order_paid" ? orderPaid(o) : kind === "order_shipped" ? orderShipped(o) : saleNotice(o, `${site}/admin/#pedidos`);
   let to = kind === "sale_notice" ? env.ONETRUE_SALES_EMAIL! : o.buyer.email;
   let subject = mail.subject;
+  let originalTo: string | null = null;
   if (env.MAIL_REDIRECT_TO) {
     // Entorno de pruebas: nunca escribirle a un cliente real
+    originalTo = to || null;
     subject = `[PRUEBAS → ${to || "sin destinatario"}] ${subject}`;
     to = env.MAIL_REDIRECT_TO;
   }
+
+  // Copia exacta para la sección Correos del panel
+  await rpc(env, "mail_content", {
+    p_id: claim.id, p_to: to, p_original_to: originalTo, p_from: env.MAIL_FROM,
+    p_subject: subject, p_html: mail.html, p_text: mail.text,
+  });
 
   let providerId: string | null = null;
   let error: string | null = null;

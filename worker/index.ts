@@ -27,6 +27,7 @@
  *  IP_SALT              sal para el hash de IP (opcional)
  * Alertas al equipo (Telegram, ops_events): ver worker/ops.ts y docs/monitoreo.md.
  *
+ *  POST /api/resend/webhook             eventos de Resend (entregado, rebotado, spam…), firmados con Svix (worker/resend.ts)
  *  POST /api/wompi/webhook              avisos de Wompi (transaction.updated), firmados con el secreto de eventos
  *  GET  /api/health                     200 si la base responde, 503 si no (lo vigila Uptime Kuma)
  *  /api/admin/*                         panel: inicio de sesión con TOTP, sesiones y personal (worker/admin.ts)
@@ -34,6 +35,7 @@
 import { adminRoute } from "./admin";
 import { clean, json, rpc, sha256 } from "./lib";
 import { afterPayment, retryMails } from "./mail";
+import { resendWebhook } from "./resend";
 import { dbAlertCode, notify, notifyPaymentAlerts, supabaseHeaders } from "./ops";
 
 declare global {
@@ -93,6 +95,10 @@ async function route(req: Request, url: URL, env: Env): Promise<Response> {
     if (path === "/api/health") return health(env);
     const admin = await adminRoute(req, url, env);
     if (admin) return admin;
+    if (path === "/api/resend/webhook") {
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      return resendWebhook(req, env);
+    }
     if (path === "/api/wompi/webhook") {
       if (req.method !== "POST") return json({ error: "method" }, 405);
       return wompiWebhook(req, env);
