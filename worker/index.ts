@@ -65,6 +65,8 @@ export default {
   async fetch(req, env, ctx): Promise<Response> {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    // Sin proyecto de Supabase configurado, la API no hace nada (y no alerta: es configuración, no una falla)
+    if (!env.SUPABASE_URL) return json({ error: "config" }, 503);
     try {
       return await route(req, url, env);
     } catch (e) {
@@ -77,6 +79,7 @@ export default {
   },
 
   async scheduled(_event, env, ctx) {
+    if (!env.SUPABASE_URL) return;
     ctx.waitUntil(cron(env));
   },
 } satisfies ExportedHandler<Env>;

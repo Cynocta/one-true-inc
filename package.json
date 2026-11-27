@@ -9,7 +9,8 @@
     "start": "npx serve out -l 3000",
     "lint": "tsc --noEmit && tsc -p worker/tsconfig.json",
     "preview": "npm run build && wrangler dev --port 8787",
-    "cf-types": "wrangler types worker/worker-configuration.d.ts"
+    "cf-types": "wrangler types worker/worker-configuration.d.ts",
+    "db:bundle": "node scripts/sql-bundle.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

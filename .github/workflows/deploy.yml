@@ -1,6 +1,12 @@
-# develop -> Worker "onetrue-develop" (preview en onetrue-develop.<cuenta>.workers.dev)
+# develop → Worker "onetrue-develop" (entorno de pruebas en onetrue-develop.<cuenta>.workers.dev)
+#
+# - Cada push o PR a develop: SOLO revisa tipos y compila. No despliega nada.
+# - Desplegar es manual: GitHub → Actions → "Develop: chequeos y despliegue manual" → Run workflow.
+#
 # Secretos del repo: CLOUDFLARE_API_TOKEN (permiso "Workers Scripts: Edit") y CLOUDFLARE_ACCOUNT_ID.
-name: Deploy develop
+# Los secretos de la app (Supabase, Wompi, Telegram, panel) viven en el Worker, no aquí:
+# ver docs/entorno-desarrollo.md.
+name: "Develop: chequeos y despliegue manual"
 
 on:
   push:
@@ -8,13 +14,19 @@ on:
   pull_request:
     branches: [develop]
   workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escribe "desplegar" para publicar develop en el entorno de pruebas'
+        required: true
+        default: ""
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: develop-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  check:
+    name: Tipos y build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,8 +37,29 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
-      - name: Deploy a Cloudflare
-        if: github.event_name != 'pull_request'
+
+  deploy:
+    name: Desplegar entorno de pruebas
+    needs: check
+    # Solo a mano, solo desde develop y solo si se escribió "desplegar"
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && github.event.inputs.confirmar == 'desplegar'
+    runs-on: ubuntu-latest
+    environment: develop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # El entorno de pruebas muestra la tienda y el checkout de boletas conectados al servidor
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SHOP: "on"
+          NEXT_PUBLIC_CHECKOUT_MODE: live
+      # Que ningún buscador indexe el entorno de pruebas
+      - run: printf '\n/*\n  X-Robots-Tag: noindex, nofollow\n' >> out/_headers
+      - name: Desplegar a Cloudflare (Worker onetrue-develop)
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
