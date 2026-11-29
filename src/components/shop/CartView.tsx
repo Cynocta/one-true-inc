@@ -13,11 +13,13 @@ import { createContext, useContext, useEffect, useMemo, useState, type FormEvent
 import { ApiError, fetchOrder, readUtm, type ServerOrder } from "@/components/checkout/api";
 import { openWompi, pendingOrder, startPayment } from "@/components/checkout/wompi";
 import { useI18n } from "@/components/providers/I18nProvider";
+import { skuInfo } from "@/data/merch";
 import { DEPARTMENTS, productBySku } from "@/data/shop";
 import { fmtMoney, href, tx } from "@/lib/format";
 import { createShopOrder, sellable } from "./api";
 import { CART_MAX_QTY, cart, useCart } from "./cart";
 import { SHOP_COPY } from "./copy";
+import { skuLabel } from "./label";
 import { useCatalog } from "./useCatalog";
 import co from "@/components/checkout/checkout.module.css";
 import s from "./shop.module.css";
@@ -84,11 +86,12 @@ export function CartView() {
 
   const rows = lines.map((l) => {
     const product = productBySku(l.sku);
+    const info = skuInfo(l.sku);
     const variant = catalog?.products.flatMap((p) => p.variants).find((v) => v.sku === l.sku);
-    const size = product?.sizes.find((z) => z.sku === l.sku)?.size ?? variant?.size ?? "";
+    const size = skuLabel(l.sku, lang, c.size, variant?.size);
     const price = variant?.price_cop ?? product?.price ?? 0;
     const max = Math.min(variant?.max ?? CART_MAX_QTY, sellable(catalog, l.sku) ?? Infinity);
-    return { ...l, product, size, price, max, over: !!catalog && l.qty > max };
+    return { ...l, product, photo: info?.photo ?? product?.photos[0]?.src ?? "", size, price, max, over: !!catalog && l.qty > max };
   });
   const subtotal = rows.reduce((n, r) => n + r.price * r.qty, 0);
   const shippingCost = method ? (method.free_over_cop !== null && subtotal >= method.free_over_cop ? 0 : method.price_cop) : null;
@@ -205,10 +208,10 @@ export function CartView() {
                 {rows.map((r) => (
                   <div key={r.sku} className={s.line}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={r.product?.photos[0].src ?? ""} alt="" />
+                    <img src={r.photo} alt="" />
                     <div className={s.lineName}>
                       <b>{r.product ? tx(r.product.name, lang) : r.sku}</b>
-                      <small>{c.size} {r.size} · {fmtMoney(r.price)} {c.each}</small>
+                      <small>{r.size ? `${r.size} · ` : ""}{fmtMoney(r.price)} {c.each}</small>
                       {(r.over || badSku === r.sku) && <small className={s.lineWarn}>{r.max > 0 ? c.fewLeft(r.max) : c.soldOut}</small>}
                       <button type="button" onClick={() => cart.remove(r.sku)}>{c.remove}</button>
                     </div>
@@ -295,7 +298,7 @@ export function CartView() {
           )}
           <div className={co.sumBox}>
             <h4>{c.summary}</h4>
-            {(live && order ? order.items.filter((i) => i.sku).map((i) => ({ key: i.sku!, name: productBySku(i.sku!)?.name, size: i.size, qty: i.qty, amount: i.unit_price_cop * i.qty }))
+            {(live && order ? order.items.filter((i) => i.sku).map((i) => ({ key: i.sku!, name: productBySku(i.sku!)?.name, size: skuLabel(i.sku!, lang, c.size, i.size), qty: i.qty, amount: i.unit_price_cop * i.qty }))
               : rows.map((r) => ({ key: r.sku, name: r.product?.name, size: r.size, qty: r.qty, amount: r.price * r.qty }))).map((x) => (
               <div key={x.key} className={co.line}><span>{x.name ? tx(x.name, lang) : x.key} · {x.size} × {x.qty}</span><b>{fmtMoney(x.amount)}</b></div>
             ))}

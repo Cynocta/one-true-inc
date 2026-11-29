@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ProductView } from "@/components/shop/ProductView";
+import { ToShop } from "@/components/shop/ToShop";
 import { PRODUCTS, productBySlug } from "@/data/shop";
 import { SHOP_OPEN } from "@/data/site";
 import { LANGS, type Lang } from "@/i18n/config";
@@ -26,11 +26,5 @@ export default async function ProductPage({ params }: P) {
   const { slug } = await params;
   const product = productBySlug(slug);
   if (!product) notFound();
-  return (
-    <section className="sec" style={{ paddingTop: 40 }}>
-      <div className="wrap">
-        <ProductView product={product} />
-      </div>
-    </section>
-  );
+  return <ToShop slug={product.slug} />;
 }

@@ -1,11 +1,11 @@
 /**
- * Contenido de la tienda (fotos, textos, detalles). Lo que cambia con las ventas —precio,
- * tallas agotadas, cupo de preventa, envío— viene en vivo de /api/shop/catalog y manda el servidor.
- * `price` aquí es solo el valor de respaldo para pintar la página antes de que llegue la API.
- * `code` = products.code y `sku` de cada talla = product_variants.sku en Supabase.
+ * Datos de la tienda para el carrito, el checkout y los pedidos.
+ * Todo sale de src/data/merch.ts (un solo catálogo para el diseño y para el motor de ventas).
+ * Lo que cambia con las ventas —precio, tallas agotadas, cupo de preventa, envío— viene en vivo de
+ * /api/shop/catalog y manda el servidor; `price` aquí es solo el respaldo mientras llega la API.
  */
-import { SHIRT } from "@/components/historia/data";
 import type { L10n } from "@/types";
+import { PRODUCTS as MERCH, skuFor } from "./merch";
 
 export interface ShopProduct {
   slug: string;
@@ -14,41 +14,23 @@ export interface ShopProduct {
   collection: L10n;
   pitch: L10n;
   price: number;
+  /** Una entrada por color y talla; `sku` = product_variants.sku en Supabase */
   sizes: { size: string; sku: string }[];
   photos: { src: string; alt: L10n; label: L10n }[];
   details: L10n[];
 }
 
-export const PRODUCTS: ShopProduct[] = [
-  {
-    slug: "camiseta-2do-aniversario",
-    code: SHIRT.sku,
-    name: SHIRT.name,
-    collection: { es: "Exclusiva segundo aniversario", en: "2nd anniversary exclusive" },
-    pitch: {
-      es: "Atrás, la portada de The True Times con las cinco noches. Adelante, el logo de la casa.",
-      en: "On the back, The True Times front page with all five nights. On the front, the house logo.",
-    },
-    price: SHIRT.price,
-    sizes: SHIRT.sizes.map((size) => ({ size, sku: `${SHIRT.sku}-NEG-${size}` })),
-    photos: [
-      {
-        src: SHIRT.photos.back,
-        label: { es: "Espalda", en: "Back" },
-        alt: {
-          es: "Espalda de la camiseta negra con el estampado de periódico The True Times: 2 años de verdaderos puños",
-          en: "Back of the black tee with The True Times newspaper print: 2 years of true punches",
-        },
-      },
-      {
-        src: SHIRT.photos.front,
-        label: { es: "Frente", en: "Front" },
-        alt: { es: "Frente de la camiseta negra con el logo onetrue en blanco", en: "Front of the black tee with the white onetrue logo" },
-      },
-    ],
-    details: [SHIRT.fit, SHIRT.color, SHIRT.material, SHIRT.care],
-  },
-];
+export const PRODUCTS: ShopProduct[] = MERCH.map((p) => ({
+  slug: p.slug,
+  code: p.sku,
+  name: p.name,
+  collection: { es: "Colección 001", en: "Collection 001" },
+  pitch: p.desc,
+  price: p.price,
+  sizes: p.colors.flatMap((color) => (p.sizes.length ? p.sizes : [""]).map((size) => ({ size, sku: skuFor(p, color, size) }))),
+  photos: (p.colors.find((c) => c.gallery)?.gallery ?? p.gallery ?? []).map((g) => ({ src: g.src, alt: g.alt, label: { es: "", en: "" } })),
+  details: [p.fit, p.material, p.care].filter((d): d is L10n => !!d),
+}));
 
 export const productBySlug = (slug: string) => PRODUCTS.find((p) => p.slug === slug);
 export const productByCode = (code: string) => PRODUCTS.find((p) => p.code === code);

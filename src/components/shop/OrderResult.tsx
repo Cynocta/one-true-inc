@@ -13,6 +13,7 @@ import { ApiError, fetchOrder, type ServerOrder } from "@/components/checkout/ap
 import { pendingOrder } from "@/components/checkout/wompi";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { productBySku } from "@/data/shop";
+import { skuLabel } from "./label";
 import { fmtMoney, href, tx } from "@/lib/format";
 import { cart } from "./cart";
 import { SHOP_COPY } from "./copy";
@@ -98,7 +99,7 @@ export function OrderResult() {
               <h4>{c.summary}</h4>
               {order.items.filter((i) => i.sku).map((i) => (
                 <div key={i.sku} className={co.line}>
-                  <span>{tx(productBySku(i.sku!)?.name ?? { es: i.sku!, en: i.sku! }, lang)} · {i.size} × {i.qty}</span>
+                  <span>{tx(productBySku(i.sku!)?.name ?? { es: i.sku!, en: i.sku! }, lang)} · {skuLabel(i.sku!, lang, c.size, i.size)} × {i.qty}</span>
                   <b>{fmtMoney(i.unit_price_cop * i.qty)}</b>
                 </div>
               ))}

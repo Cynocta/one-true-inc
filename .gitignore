@@ -10,3 +10,4 @@ next-env.d.ts
 .dev.vars
 supabase/.bundle
 emails/.preview
+entregables/
