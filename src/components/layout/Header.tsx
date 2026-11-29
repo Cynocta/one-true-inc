@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/providers/I18nProvider";
-import { Logo } from "@/components/ui/Brand";
+import { Wordmark } from "@/components/ui/Brand";
 import { Ticker, type TickerItem } from "@/components/ui/Ticker";
 import { cartCount, useCart } from "@/components/shop/cart";
 import { PRESALE_ACTIVE, SHOP_OPEN, SOCIAL } from "@/data/site";
@@ -24,7 +24,7 @@ const LEFT: { path: string; key: DictKey; promo?: boolean }[] = [
   ...(PRESALE_ACTIVE ? [{ path: "historia", key: "nav.story" as DictKey, promo: true }] : []),
 ];
 const RIGHT: { path: string; key: DictKey }[] = [
-  ...(SHOP_OPEN ? [{ path: "tienda", key: "nav.shop" as DictKey }] : []),
+  { path: "tienda", key: "nav.shop" },
   { path: "boletas", key: "nav.tickets" },
   { path: "contacto", key: "nav.contact" },
 ];
@@ -132,7 +132,7 @@ export function Header() {
           </nav>
           <Link href={href(lang)} className={s.logo} aria-label="One True — inicio">
             <motion.span whileHover={{ scale: 1.06, rotate: -2 }} transition={{ type: "spring", stiffness: 400, damping: 15 }} style={{ display: "inline-flex" }}>
-              <Logo />
+              <Wordmark className={s.wordmark} />
             </motion.span>
           </Link>
           <nav className={`${s.nav} ${s.right}`}>
