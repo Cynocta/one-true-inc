@@ -1,0 +1,24 @@
+.rankGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 22px; align-items: start; }
+.rankCard { background: var(--white); overflow: hidden; }
+.rankHead { background: var(--black); color: var(--white); padding: 18px 22px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rankHead h3 { font-size: 26px; font-weight: 800; }
+.rankHead small { color: #aaa; font-size: 12px; }
+.p4p .rankHead { background: var(--red); }
+.champ { position: relative; display: flex; align-items: flex-end; gap: 16px; padding: 0 22px; height: 170px; background: radial-gradient(ellipse 70% 80% at 20% 100%, rgba(215,20,30,.45), transparent 70%), linear-gradient(180deg, #1d1d22, #0c0c0e); color: var(--white); overflow: hidden; }
+.champArt { width: 140px; height: 160px; flex: 0 0 auto; display: flex; align-items: flex-end; transition: transform .6s var(--ease); }
+.champ:hover .champArt { transform: scale(1.08); }
+.champ > div:last-child { align-self: center; display: grid; gap: 8px; justify-items: start; }
+.champ b { font: 800 28px/.95 var(--font-display); text-transform: uppercase; transition: color .2s; }
+.champ small { color: #aaa; }
+.champ:hover b { color: var(--red); }
+.rankList { list-style: none; margin: 0; padding: 0; }
+.rankList li a { display: flex; align-items: center; gap: 14px; padding: 15px 22px; border-bottom: 1px solid var(--gray-2); transition: background .2s, padding .3s var(--ease); }
+.rankList li:last-child a { border-bottom: 0; }
+.rankList li a:hover { background: var(--gray); padding-left: 28px; }
+.rk { width: 26px; font: 800 22px/1 var(--font-display); color: var(--red); }
+.rankName { flex: 1; font: 700 19px/1 var(--font-display); text-transform: uppercase; }
+.rankList small { color: var(--mid); font-size: 13px; }
+.mini { width: 36px; height: 40px; display: flex; align-items: flex-end; background: var(--gray); }
+@media (max-width: 640px) {
+  .rankGrid { grid-template-columns: 1fr; }
+}

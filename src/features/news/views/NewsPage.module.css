@@ -1,0 +1,5 @@
+.newsLead { display: grid; grid-template-columns: 2fr 1fr; gap: 22px; margin-bottom: 22px; }
+.newsLeadSide { display: grid; gap: 22px; }
+@media (max-width: 960px) {
+  .newsLead { grid-template-columns: 1fr; }
+}

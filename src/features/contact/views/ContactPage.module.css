@@ -1,0 +1,9 @@
+.contactGrid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 44px; align-items: start; }
+.channel { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-top: 1px solid var(--gray-2); transition: padding .3s var(--ease); }
+.channel:hover { padding-left: 8px; }
+.channel b { display: block; font: 800 22px/1 var(--font-display); text-transform: uppercase; transition: color .2s; }
+.channel span { color: var(--mid); font-size: 14px; }
+.channel:hover b { color: var(--red); }
+@media (max-width: 960px) {
+  .contactGrid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,46 @@
+.athHero { position: relative; color: var(--white); overflow: hidden; min-height: min(88vh, 820px); display: flex; }
+.athGrid { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; align-items: end; width: 100%; }
+.athCopy { align-self: center; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 80px 0; }
+.athDiv { display: inline-flex; align-items: center; gap: 8px; font: 700 13px/1 var(--font-display); text-transform: uppercase; letter-spacing: .16em; color: #aaa; }
+.athRank { font: 800 20px/1 var(--font-display); text-transform: uppercase; letter-spacing: .1em; color: var(--red); }
+.athNick { font: italic 700 24px/1 var(--font-display); text-transform: uppercase; color: var(--red); }
+.athCopy h1 { font-size: clamp(64px, 9vw, 136px); font-weight: 600; line-height: .86; }
+.athCopy h1 strong { display: block; font-weight: 800; }
+.athRec { display: flex; gap: 2px; margin-top: 8px; }
+.athRec div { background: rgba(255,255,255,.06); backdrop-filter: blur(6px); padding: 14px 20px; text-align: center; min-width: 92px; }
+.athRec b { display: block; font: 800 40px/1 var(--font-display); }
+.athRec span { font: 600 11px/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: #aaa; }
+.athRec div:first-child { border-top: 3px solid var(--green); }
+.athRec div:nth-child(2) { border-top: 3px solid var(--red); }
+.athRec div:nth-child(3) { border-top: 3px solid var(--mid); }
+.athRec div:nth-child(4) { border-top: 3px solid var(--gold); }
+.athPhoto { height: min(80vh, 720px); display: flex; justify-content: center; align-items: flex-end; }
+.athBody { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 44px; align-items: start; }
+.statPanel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; background: var(--gray); padding: 36px 20px; }
+.bars { margin-top: 28px; display: grid; gap: 14px; }
+.bio dl { margin: 0; }
+.bio dl div { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid var(--gray-2); }
+.bio dt { font: 700 13px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .1em; color: var(--mid); }
+.bio dd { margin: 0; text-align: right; font-weight: 600; }
+.bio dd small { display: block; color: var(--mid); font-weight: 400; }
+.next { position: relative; display: grid; gap: 8px; justify-items: start; background: var(--black); color: var(--white); padding: 28px; border-top: 4px solid var(--red); overflow: hidden; }
+.next > span { font: 700 12px/1 var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: #aaa; }
+.next b { font: 800 30px/1 var(--font-display); text-transform: uppercase; }
+.next strong { font: 700 19px/1 var(--font-display); text-transform: uppercase; color: var(--red); }
+.next small { color: #aaa; }
+.nextOpp { position: absolute; right: -20px; bottom: 0; height: 80%; width: 50%; opacity: .5; transition: opacity .4s, transform .6s var(--ease); }
+.next:hover .nextOpp { opacity: .9; transform: translateX(-10px); }
+.newsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px; }
+@media (max-width: 960px) {
+  .athGrid { grid-template-columns: 1fr; }
+  .athCopy { padding: 56px 0 0; }
+  .athPhoto { height: 420px; }
+  .athBody { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .athRec div { min-width: 0; flex: 1; padding: 12px 8px; }
+  .athRec b { font-size: 30px; }
+  .athPhoto { height: 340px; }
+  .statPanel { grid-template-columns: 1fr 1fr; padding: 28px 12px; }
+  .statPanel > :last-child { grid-column: 1 / -1; }
+}

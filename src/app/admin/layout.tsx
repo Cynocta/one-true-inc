@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { I18nProvider } from "@/components/providers/I18nProvider";
+import { I18nProvider } from "@/shared/providers/I18nProvider";
 import { fontVars } from "../fonts";
 import "../globals.css";
 

@@ -1,0 +1,25 @@
+.newsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px; }
+.article { padding: 64px 0 80px; }
+.back { display: inline-flex; gap: 8px; font: 700 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: .1em; color: var(--red); margin-bottom: 30px; transition: gap .25s var(--ease); }
+.back:hover { gap: 14px; }
+.article h1 { font-size: clamp(44px, 6.4vw, 86px); font-weight: 800; margin: 16px 0 22px; }
+.articleLead { font-size: 22px; color: #444; margin: 0 0 36px; }
+.articleMedia { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
+.articleBody { padding-top: 36px; font-size: 19px; line-height: 1.75; }
+.articleBody p { margin: 0 0 24px; }
+.articleBody p:first-child::first-letter { float: left; font: 800 84px/.8 var(--font-display); color: var(--red); margin: 6px 12px 0 0; }
+.inlineFighter { display: flex; align-items: center; gap: 18px; background: var(--gray); border-left: 4px solid var(--red); padding: 0 22px 0 12px; margin: 36px 0; line-height: 1.2; transition: background .2s; }
+.inlineFighter:hover { background: var(--gray-2); }
+.ifArt { width: 96px; height: 110px; flex: 0 0 auto; display: flex; align-items: flex-end; }
+.inlineFighter > div:nth-child(2) { flex: 1; display: grid; gap: 3px; }
+.inlineFighter span { font: italic 700 14px/1 var(--font-display); color: var(--red); text-transform: uppercase; }
+.inlineFighter b { font: 800 28px/1 var(--font-display); text-transform: uppercase; }
+.inlineFighter small { color: var(--mid); font-size: 14px; }
+.inlineFighter em { font: 700 14px/1 var(--font-display); text-transform: uppercase; font-style: normal; color: var(--red); }
+.share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--gray-2); padding-top: 24px; font: 700 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: .1em; }
+.share a { background: var(--black); color: var(--white); padding: 11px 15px; transition: background .2s; }
+.share a:hover { background: var(--red); }
+@media (max-width: 640px) {
+  .inlineFighter em { display: none; }
+  .articleBody { font-size: 17px; }
+}

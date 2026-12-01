@@ -1,0 +1,36 @@
+import type { Lang } from "@/shared/i18n/config";
+
+export const COPY: Record<Lang, Record<string, string>> = {
+  es: {
+    kicker: "Tienda oficial", title1: "Viste", title2: "la verdad.",
+    sub: "El merch oficial de One True: camisetas, gorras y lo que viene. Elige, arma tu carrito y cierra tu pedido por WhatsApp.",
+    shop: "Ver la tienda", cart: "Carrito", close: "Cerrar", prev: "Foto anterior", next: "Foto siguiente",
+    marquee: "ONE TRUE · MERCH OFICIAL · TRUEBOXING · TRUEKNUCKLES · MEDELLÍN · ",
+    catalog: "Catálogo", checkout: "Ir a pagar", flowOnline: "Pagas en línea, de forma segura, en el siguiente paso. Allí eliges el envío.", soldOut: "Agotado", left: "Quedan {n}", categories: "Categorías", back: "Volver", items: "producto(s)", presale: "Preventa", presaleSub: "Reserva la tuya: se produce para ti.", quick: "Vista rápida",
+    placeholderNote: "Imágenes ilustrativas hechas con IA: One True enviará las fotos reales y la tabla de medidas.",
+    photoSoon: "Foto real próximamente", colorSoon: "Foto de este color próximamente", color: "Color", size: "Talla", pickSize: "← elige una talla", add: "Agregar al carrito",
+    empty: "Tu carrito está vacío.", total: "Total",
+    flow: "El pago y el envío se acuerdan por WhatsApp con el resumen de tu carrito.",
+    flowPresale: "Es una preventa: el pago y el envío se acuerdan por WhatsApp con el resumen de tu carrito.",
+    whatsapp: "Pedir por WhatsApp", copied: "Resumen copiado. Pégalo en el chat de WhatsApp.",
+    msgHello: "Hola One True, quiero hacer este pedido:", msgNote: "(Pago y envío por acordar)", msgPresale: "(Preventa oficial · pago y envío por acordar)",
+    presaleNote: "Preventa oficial: tu compra se separa y se produce para ti.", stock: "Edición limitada: {n} unidades",
+    fit: "Corte", material: "Material", care: "Cuidado", sku: "Referencia", delivery: "Entrega", returns: "Cambios",
+  },
+  en: {
+    kicker: "Official store", title1: "Wear", title2: "the truth.",
+    sub: "Official One True merch: tees, caps and what is coming next. Pick, build your cart and place the order over WhatsApp.",
+    shop: "Shop now", cart: "Cart", close: "Close", prev: "Previous photo", next: "Next photo",
+    marquee: "ONE TRUE · OFFICIAL MERCH · TRUEBOXING · TRUEKNUCKLES · MEDELLÍN · ",
+    catalog: "Catalog", checkout: "Checkout", flowOnline: "You pay online, securely, in the next step. You choose the shipping there.", soldOut: "Sold out", left: "{n} left", categories: "Categories", back: "Back", items: "item(s)", presale: "Presale", presaleSub: "Reserve yours: made just for you.", quick: "Quick view",
+    placeholderNote: "Illustrative AI-made images: One True will send the real photos and the size chart.",
+    photoSoon: "Real photo coming soon", colorSoon: "Photo of this color coming soon", color: "Color", size: "Size", pickSize: "← pick a size", add: "Add to cart",
+    empty: "Your cart is empty.", total: "Total",
+    flow: "Payment and shipping are arranged over WhatsApp with your cart summary.",
+    flowPresale: "This is a presale: payment and shipping are arranged over WhatsApp with your cart summary.",
+    whatsapp: "Order on WhatsApp", copied: "Summary copied. Paste it in the WhatsApp chat.",
+    msgHello: "Hi One True, I would like to place this order:", msgNote: "(Payment and shipping to be agreed)", msgPresale: "(Official presale · payment and shipping to be agreed)",
+    presaleNote: "Official presale: your purchase is reserved and made for you.", stock: "Limited edition: {n} units",
+    fit: "Fit", material: "Material", care: "Care", sku: "Reference", delivery: "Delivery", returns: "Exchanges",
+  },
+};

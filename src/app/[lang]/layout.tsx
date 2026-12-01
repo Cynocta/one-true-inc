@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Footer } from "@/components/layout/Footer";
-import { Header } from "@/components/layout/Header";
-import { I18nProvider } from "@/components/providers/I18nProvider";
-import { isLang, LANGS } from "@/i18n/config";
+import { Footer } from "@/shared/layout/Footer";
+import { Header } from "@/shared/layout/Header";
+import { I18nProvider } from "@/shared/providers/I18nProvider";
+import { isLang, LANGS } from "@/shared/i18n/config";
 import { fontVars } from "../fonts";
 import "../globals.css";
 

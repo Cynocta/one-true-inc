@@ -1,0 +1,30 @@
+.teList { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+.te { position: relative; background: var(--white); border: 2px solid var(--gray-2); padding: 18px 22px; display: grid; gap: 8px; justify-items: start; text-align: left; transition: border-color .25s, transform .25s var(--ease); }
+.te:hover { transform: translateY(-3px); }
+.te b { font: 800 24px/1 var(--font-display); text-transform: uppercase; }
+.te small { color: var(--mid); }
+.teOn { border-color: var(--red); }
+.teCheck { position: absolute; top: -10px; right: -10px; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: var(--white); display: grid; place-items: center; font-size: 14px; }
+.ticketsGrid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 44px; align-items: start; }
+.tickets { display: grid; gap: 12px; margin-bottom: 16px; }
+.ticket { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; background: var(--white); padding: 24px 26px; border-left: 6px solid var(--black); transition: transform .3s var(--ease), box-shadow .3s; overflow: hidden; }
+.ticket:hover, .ticketHover { transform: translateX(6px); box-shadow: 0 16px 40px -20px rgba(0,0,0,.35); }
+.ticket::after { content: ""; position: absolute; right: 190px; top: 0; bottom: 0; border-left: 2px dashed var(--gray-2); }
+.ticketFeatured { border-left-color: var(--red); background: linear-gradient(90deg, rgba(215,20,30,.05), transparent 50%), var(--white); }
+.flag { position: absolute; top: 0; right: 0; background: var(--red); color: var(--white); font: 800 11px/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; padding: 6px 10px; }
+.ticket h3 { font-size: 30px; font-weight: 800; margin-bottom: 10px; }
+.ticket ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; color: #555; font-size: 14px; }
+.ticket li::before { content: "▸ "; color: var(--red); }
+.howto ol { margin: 0 0 22px; padding-left: 20px; display: grid; gap: 10px; color: #444; }
+@media (max-width: 960px) {
+  .ticketsGrid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .ticket { grid-template-columns: 1fr; }
+  .ticket::after { display: none; }
+}
+.zoneCta { display: flex; align-items: center; gap: 14px; margin-top: 14px; background: var(--white); border: 2px solid var(--zc); padding: 14px 16px; box-shadow: 0 16px 40px -24px var(--zc); }
+.zoneCta > i { width: 12px; align-self: stretch; background: var(--zc); }
+.zoneCta > div { flex: 1; display: grid; gap: 4px; }
+.zoneCta b { font: 800 24px/1 var(--font-display); text-transform: uppercase; }
+.zoneCta small { color: var(--mid); }

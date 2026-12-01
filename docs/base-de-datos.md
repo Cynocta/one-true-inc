@@ -3,7 +3,7 @@
 SQL: [`supabase/migrations/0001_esquema_inicial.sql`](../supabase/migrations/0001_esquema_inicial.sql) — validado en Postgres (PGlite), aún no aplicado en ningún servidor.
 
 ## Principio
-Hoy todo el contenido está en `src/data/*.ts` (ficticio) y el panel/checkout usan datos simulados en el navegador.
+Hoy todo el contenido está en `src/features/*/data/*.ts` (ficticio) y el panel/checkout usan datos simulados en el navegador.
 El esquema reemplaza eso 1 a 1, en el esquema `onetrue` de Supabase (`supabase.cynocta.com`, donde ya vive `taquilla`).
 
 **La base guarda datos y referencias; los archivos van a Storage.** Del Drive solo se sube la versión web optimizada

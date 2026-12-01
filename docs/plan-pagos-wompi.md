@@ -6,7 +6,7 @@ Estado: borrador (2026-11-13). La cuenta de Wompi ya existe y tenemos acceso de 
 
 Punto de partida en el código (rama `develop`):
 
-- Tienda: hoy solo existe la preventa de la camiseta CT2A2026 en `/historia` (`src/components/historia/ShirtOrder.tsx`), que cierra por WhatsApp. No hay página de tienda, carrito ni pago.
+- Tienda: hoy solo existe la preventa de la camiseta CT2A2026 en `/historia` (`src/features/story/components/ShirtOrder.tsx`), que cierra por WhatsApp. No hay página de tienda, carrito ni pago.
 - Base de datos: `products`, `product_variants` (precio, stock y máximo por talla), `product_media` y `shop_orders` (pensada para cerrar a mano por WhatsApp). Producto aprobado: CT2A2026, 140.000 COP, S–XXL, en preventa (`supabase/seed.sql`).
 - Ya hecho para la boletería (etapa 1, ver sección 5): Worker con `/api/*`, órdenes con precio y reserva en el servidor, límite por IP, cron de vencimiento y pruebas con Postgres local. **Ese patrón se reutiliza tal cual para la tienda.**
 
@@ -101,7 +101,7 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - [x] `supabase/migrations/0003_tienda.sql`: `orders.kind` (`shop`/`tickets`), envío (`shipping_method`, `shipping_cop`, `ship_to`) y despacho (`fulfillment`, `carrier`, `tracking`); tabla `shipping_methods`; cupo de preventa en `products.preorder_limit`; `shop_catalog()` (precio, disponibles por talla, cupo de preventa, envíos) y `shop_create_order()` (valida comprador, tallas, máximos, stock y preventa; calcula envío con envío gratis opcional; reserva 15 min; reemplaza el pedido anterior si el comprador vuelve a editar). `checkout_get_order` sirve para los dos tipos.
 - [x] `supabase/seed_tienda.sql`: **valores provisionales** — envío nacional a 15.000 COP, recogida desactivada, preventa CT2A2026 con cupo de 30.
 - [x] Worker: `GET /api/shop/catalog` y `POST /api/shop/orders` (misma validación, límite por IP y cron que la boletería). Si una talla se agota, la respuesta dice cuál (`detail`).
-- [x] Front: `/tienda`, `/tienda/camiseta-2do-aniversario` y `/tienda/carrito` (contenido en `src/data/shop.ts`; precio, tallas agotadas y "Quedan N" en vivo). Carrito en el navegador, ícono con contador en el menú, checkout con datos, envío y dirección, y reloj de reserva del servidor.
+- [x] Front: `/tienda`, `/tienda/camiseta-2do-aniversario` y `/tienda/carrito` (contenido en `src/features/shop/data/merch.ts`; precio, tallas agotadas y "Quedan N" en vivo). Carrito en el navegador, ícono con contador en el menú, checkout con datos, envío y dirección, y reloj de reserva del servidor.
 - [x] Interruptor `NEXT_PUBLIC_SHOP=on`: muestra "Tienda" y el carrito en el menú, y la camiseta de `/historia` enlaza a la tienda en vez de WhatsApp. Sin la variable todo sigue como hoy.
 - [ ] Aplicar en Supabase después de 0002: `0003_tienda.sql` → `seed_tienda.sql`.
 - [ ] Reemplazar los valores provisionales cuando One True defina envíos y preventa.
@@ -116,7 +116,7 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
   - Las órdenes con un pago PENDING no se vencen. `checkout_get_order` devuelve el último pago.
 - [x] Worker `POST /api/orders/:id/pay`: referencia + firma de integridad (`SHA256(referencia + centavos + moneda + expiración + secreto)`) con la expiración de la reserva. Si faltan `WOMPI_PUBLIC_KEY` o `WOMPI_INTEGRITY_SECRET` responde `payments_off`.
 - [x] Worker `GET /api/orders/:id?tx=`: consulta la transacción **en la API de Wompi** (no le cree al navegador) y la aplica con `confirm_payment`, solo si la referencia es de esa orden. Esto ya marca pedidos pagados sin webhook; el webhook de la etapa 3 es el respaldo cuando el comprador cierra la página.
-- [x] Front: botón "Pagar" en el carrito que abre el Widget (`src/components/checkout/wompi.ts`) con datos del comprador y dirección prellenados; página `/tienda/pedido` que pregunta cada 2,5 s hasta ver el resultado (aprobado / pendiente / rechazado / vencido). Tras un rechazo, "Intentar de nuevo" retoma el mismo pedido reservado.
+- [x] Front: botón "Pagar" en el carrito que abre el Widget (`src/features/checkout/lib/wompi.ts`) con datos del comprador y dirección prellenados; página `/tienda/pedido` que pregunta cada 2,5 s hasta ver el resultado (aprobado / pendiente / rechazado / vencido). Tras un rechazo, "Intentar de nuevo" retoma el mismo pedido reservado.
 - [x] Llaves en el Worker para Supabase propio (VPS): si la llave es un JWT (`eyJ…`) se manda también como `Authorization: Bearer`.
 - [ ] **Probar con las llaves de sandbox reales** (tarjeta `4242…`, PSE, Nequi). Ver "Cómo activar" abajo.
 
