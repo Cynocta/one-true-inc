@@ -102,7 +102,7 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - [x] `supabase/seed_tienda.sql`: **valores provisionales** — envío nacional a 15.000 COP, recogida desactivada, preventa CT2A2026 con cupo de 30.
 - [x] Worker: `GET /api/shop/catalog` y `POST /api/shop/orders` (misma validación, límite por IP y cron que la boletería). Si una talla se agota, la respuesta dice cuál (`detail`).
 - [x] Front: `/tienda`, `/tienda/camiseta-2do-aniversario` y `/tienda/carrito` (contenido en `src/features/shop/data/merch.ts`; precio, tallas agotadas y "Quedan N" en vivo). Carrito en el navegador, ícono con contador en el menú, checkout con datos, envío y dirección, y reloj de reserva del servidor.
-- [x] Interruptor `NEXT_PUBLIC_SHOP=on`: muestra "Tienda" y el carrito en el menú, y la camiseta de `/historia` enlaza a la tienda en vez de WhatsApp. Sin la variable todo sigue como hoy.
+- [x] Sin pedidos por WhatsApp (5 dic 2026): tienda, camiseta de `/historia` y boletas solo se pagan con Wompi. Se quitó el interruptor `NEXT_PUBLIC_SHOP`; el carrito siempre está en el menú.
 - [ ] Aplicar en Supabase después de 0002: `0003_tienda.sql` → `seed_tienda.sql`.
 - [ ] Reemplazar los valores provisionales cuando One True defina envíos y preventa.
 
@@ -125,7 +125,7 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 **Cómo activar en sandbox**
 1. Aplicar `0004_pagos.sql` en Supabase.
 2. En el Worker de develop: `WOMPI_API_URL = https://sandbox.wompi.co/v1` y `WOMPI_PUBLIC_KEY = pub_test_…` (variables), y `npx wrangler secret put WOMPI_INTEGRITY_SECRET` (secreto). En local, las mismas en `.dev.vars` (no se sube al repo).
-3. Build con `NEXT_PUBLIC_SHOP=on`.
+3. Build normal (ya no hace falta `NEXT_PUBLIC_SHOP`).
 
 ### Etapa 3. Webhook, confirmación y avisos — webhook HECHO en código (2026-11-27)
 

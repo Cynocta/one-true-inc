@@ -10,7 +10,6 @@ import { skuLabel } from "@/features/shop/lib/label";
 import { useCatalog } from "@/features/shop/hooks/useCatalog";
 import { Reveal, Stagger, StaggerItem } from "@/shared/ui/motion";
 import { CATEGORIES, PRODUCTS, skuFor, skuInfo, type MerchColor, type Product } from "@/features/shop/data/merch";
-import { SHOP_OPEN, SOCIAL } from "@/shared/config/site";
 import { fmtMoney, href, tx } from "@/shared/lib/format";
 import { ProductArt } from "./Garment";
 import { COPY } from "../copy/merch";
@@ -30,7 +29,6 @@ export function MerchStore() {
   const lines = useCart();
   const { catalog } = useCatalog();
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   useEffect(() => { document.body.classList.toggle("no-scroll", open); }, [open]);
   useEffect(() => {
     const read = () => setHash(decodeURIComponent(window.location.hash.slice(1)));
@@ -61,22 +59,11 @@ export function MerchStore() {
     return [{ l, info, price, max }];
   });
   const total = rows.reduce((n, r) => n + r.price * r.l.qty, 0);
-  const hasPresale = rows.some((r) => r.info.product.presale);
 
   // agregar = guardar el SKU en el carrito de la tienda y abrir el carrito lateral
   const add = (sku: string, qty: number, max: number) => {
     cart.add(sku, qty, max);
     setOpen(true);
-  };
-
-  // con la tienda cerrada (NEXT_PUBLIC_SHOP sin activar) el pedido sigue yendo por WhatsApp
-  const summary = () => {
-    const out = rows.map((r) => `• ${r.l.qty} × ${tx(r.info.product.name, lang)} (${r.l.sku}) — ${skuLabel(r.l.sku, lang, c.size)} — ${fmtMoney(r.price * r.l.qty)}`);
-    return `${c.msgHello}\n\n${out.join("\n")}\n\n${c.total}: ${fmtMoney(total)}\n${hasPresale ? c.msgPresale : c.msgNote}`;
-  };
-  const send = async () => {
-    try { await navigator.clipboard.writeText(summary()); setCopied(true); setTimeout(() => setCopied(false), 4000); } catch {}
-    window.open(SOCIAL.whatsapp, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -193,18 +180,8 @@ export function MerchStore() {
               {rows.length > 0 && (
                 <footer>
                   <div className={s.total}><span>{c.total}</span><b>{fmtMoney(total)}</b></div>
-                  {SHOP_OPEN ? (
-                    <>
-                      <p>{c.flowOnline}</p>
-                      <Link className="btn btn-red btn-block" href={href(lang, "tienda/carrito")} onClick={() => setOpen(false)}>{c.checkout}</Link>
-                    </>
-                  ) : (
-                    <>
-                      <p>{hasPresale ? c.flowPresale : c.flow}</p>
-                      <button className="btn btn-red btn-block" onClick={send}>{c.whatsapp}</button>
-                      {copied && <small className={s.copied} role="status">{c.copied}</small>}
-                    </>
-                  )}
+                  <p>{c.flowOnline}</p>
+                  <Link className="btn btn-red btn-block" href={href(lang, "tienda/carrito")} onClick={() => setOpen(false)}>{c.checkout}</Link>
                 </footer>
               )}
             </motion.aside>

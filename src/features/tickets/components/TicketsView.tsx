@@ -8,7 +8,7 @@ import s from "./tickets.module.css";
 import { useI18n } from "@/shared/providers/I18nProvider";
 import { BrandBadge } from "@/shared/ui/Brand";
 import { Stagger, StaggerItem } from "@/shared/ui/motion";
-import { SOCIAL, TICKETS, zonePrice } from "@/shared/config/site";
+import { TICKETS, zonePrice } from "@/shared/config/site";
 import { upcomingEvents } from "@/features/events/lib/queries";
 import { fmtDate, fmtMoney, href, tx } from "@/shared/lib/format";
 import { PhaseTable } from "./PhaseTable";
@@ -82,7 +82,6 @@ export function TicketsView() {
               <li>{t("t.step2")}</li>
               <li>{t("t.step3")}</li>
             </ol>
-            <a className="btn btn-dark btn-block" href={SOCIAL.whatsapp} target="_blank" rel="noopener noreferrer">{t("c.whatsapp")}</a>
           </div>
         </aside>
       </div>

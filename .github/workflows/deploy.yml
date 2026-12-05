@@ -52,11 +52,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # El entorno de pruebas muestra la tienda y el checkout de boletas conectados al servidor
+      # El checkout de boletas va conectado al servidor; los enlaces absolutos apuntan a pruebas
       - run: npm run build
         env:
-          NEXT_PUBLIC_SHOP: "on"
           NEXT_PUBLIC_CHECKOUT_MODE: live
+          NEXT_PUBLIC_SITE_URL: https://pruebas.onetrueinc.com
       # Que ningún buscador indexe el entorno de pruebas
       - name: noindex en el entorno de pruebas
         run: |

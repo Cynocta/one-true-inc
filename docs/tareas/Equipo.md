@@ -41,7 +41,7 @@ Actualizado: 2026-11-27 · Prioridad: **la primera entrega es la tienda en líne
 
 ### Front (Mateo + lo que se armó funcional)
 - [x] Sitio público: inicio, eventos, peleadores, rankings, noticias, boletas, contacto, historia (The True Times), `404`. Bilingüe ES/EN.
-- [x] **Tienda funcional, sin pulir**: `/tienda`, `/tienda/[producto]`, `/tienda/carrito`, `/tienda/pedido` (resultado del pago), ícono de carrito en el menú. Va detrás de `NEXT_PUBLIC_SHOP=on`.
+- [x] **Tienda funcional, sin pulir**: `/tienda`, `/tienda/[producto]`, `/tienda/carrito`, `/tienda/pedido` (resultado del pago), ícono de carrito en el menú. Siempre activa: el pago es solo con Wompi, sin WhatsApp.
 - [x] Checkout de boletas (demo, con modo live para reservar en el servidor).
 - [x] **Panel funcional, sin pulir**: login con TOTP, Pedidos tienda, Inventario tienda, Alertas, Personal. Las secciones de boletería (Resumen, Ventas, Compradores, Puerta) son maquetas con datos de ejemplo.
 

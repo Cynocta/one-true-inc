@@ -1,10 +1,9 @@
 "use client";
 
-import { MinusIcon, PlusIcon, WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr";
+import { MinusIcon, PlusIcon } from "@phosphor-icons/react/dist/ssr";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import Link from "next/link";
-import { SHOP_OPEN, SHOP_WHATSAPP_PHONE, SOCIAL } from "@/shared/config/site";
 import { href } from "@/shared/lib/format";
 import type { Lang } from "@/shared/i18n/config";
 import { SHIRT } from "../data/story";
@@ -21,21 +20,14 @@ const COPY = {
     less: "Quitar una",
     more: "Agregar una",
     total: "Total",
-    order: "Pedir por WhatsApp",
     buy: "Comprar en la tienda",
     buyTerms: "Pagas en línea y te la enviamos a tu casa.",
-    terms: "El pago y el envío se acuerdan por WhatsApp.",
-    needSize: "Elige tu talla para continuar.",
-    copied: "Copiamos tu pedido. Pégalo en el chat de WhatsApp que se abrió.",
-    manual: "No pudimos copiar el pedido. Cópialo de aquí y envíalo por WhatsApp:",
     view: "Ver la camiseta",
     sides: { back: "Espalda", front: "Frente" },
     alt: {
       back: "Espalda de la camiseta negra con el estampado de periódico The True Times: 2 años de verdaderos puños",
       front: "Frente de la camiseta negra con el logo onetrue en blanco",
     },
-    msg: (size: string, qty: number, total: string) =>
-      `Hola One True, quiero separar la ${SHIRT.name.es} (ref. ${SHIRT.sku}).\nTalla: ${size}\nCantidad: ${qty}\nTotal: $${total} COP\nLa vi en la página de la historia.`,
   },
   en: {
     label: "Classifieds",
@@ -46,21 +38,14 @@ const COPY = {
     less: "Remove one",
     more: "Add one",
     total: "Total",
-    order: "Order on WhatsApp",
     buy: "Buy in the shop",
     buyTerms: "Pay online and we ship it to your door.",
-    terms: "Payment and shipping are arranged on WhatsApp.",
-    needSize: "Pick your size to continue.",
-    copied: "We copied your order. Paste it in the WhatsApp chat that just opened.",
-    manual: "We couldn't copy your order. Copy it from here and send it on WhatsApp:",
     view: "View the tee",
     sides: { back: "Back", front: "Front" },
     alt: {
       back: "Back of the black tee with The True Times newspaper print: 2 years of true punches",
       front: "Front of the black tee with the white onetrue logo",
     },
-    msg: (size: string, qty: number, total: string) =>
-      `Hi One True, I'd like to reserve the ${SHIRT.name.en} (ref. ${SHIRT.sku}).\nSize: ${size}\nQuantity: ${qty}\nTotal: $${total} COP\nI saw it on the history page.`,
   },
 } as const;
 
@@ -73,26 +58,7 @@ export function ShirtOrder({ lang }: { lang: Lang }) {
   const [size, setSize] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [side, setSide] = useState<"back" | "front">("back");
-  const [status, setStatus] = useState<"idle" | "needSize" | "copied" | "manual">("idle");
   const total = cop(SHIRT.price * qty);
-  const message = size ? t.msg(size, qty, total) : "";
-
-  async function order() {
-    if (!size) { setStatus("needSize"); return; }
-    if (SHOP_WHATSAPP_PHONE) {
-      window.open(`https://wa.me/${SHOP_WHATSAPP_PHONE}?text=${encodeURIComponent(message)}`, "_blank", "noopener");
-      setStatus("idle");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(message);
-      setStatus("copied");
-      window.open(SOCIAL.whatsapp, "_blank", "noopener");
-    } catch {
-      setStatus("manual");
-    }
-  }
-
   return (
     <section id="camiseta" className={s.ad} aria-labelledby="camiseta-titulo">
       <div className={s.adFrame}>
@@ -149,7 +115,7 @@ export function ShirtOrder({ lang }: { lang: Lang }) {
               <div className={s.keys}>
                 {SHIRT.sizes.map((z) => (
                   <label key={z} className={`${s.key} ${size === z ? s.keyOn : ""}`}>
-                    <input type="radio" name="talla" value={z} checked={size === z} onChange={() => { setSize(z); setStatus("idle"); }} />
+                    <input type="radio" name="talla" value={z} checked={size === z} onChange={() => setSize(z)} />
                     <span>{z}</span>
                   </label>
                 ))}
@@ -166,31 +132,8 @@ export function ShirtOrder({ lang }: { lang: Lang }) {
               <span className={s.qtyTotal}>{t.total}: <b>${total}</b></span>
             </div>
 
-            {SHOP_OPEN ? (
-              <>
-                <Link href={href(lang, "tienda/camiseta-2do-aniversario")} className={s.orderBtn}>{t.buy} →</Link>
-                <p className={s.terms}>{t.buyTerms}</p>
-              </>
-            ) : (
-              <>
-                <button type="button" className={s.orderBtn} onClick={order}>
-                  <WhatsappLogoIcon size={22} weight="bold" aria-hidden />
-                  {t.order}
-                </button>
-                <p className={s.terms}>{t.terms}</p>
-              </>
-            )}
-
-            <div aria-live="polite">
-              {status === "needSize" && <p className={s.formError}>{t.needSize}</p>}
-              {status === "copied" && <p className={s.formOk}>{t.copied}</p>}
-              {status === "manual" && (
-                <div className={s.formManual}>
-                  <p>{t.manual}</p>
-                  <pre>{message}</pre>
-                </div>
-              )}
-            </div>
+            <Link href={href(lang, "tienda/camiseta-2do-aniversario")} className={s.orderBtn}>{t.buy} →</Link>
+            <p className={s.terms}>{t.buyTerms}</p>
           </Rise>
         </div>
       </div>

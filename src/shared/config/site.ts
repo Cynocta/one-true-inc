@@ -12,13 +12,6 @@ export const SOCIAL = {
   threads: "https://www.threads.net/@onetrue.inc",
 };
 
-/**
- * Número de WhatsApp que recibe pedidos de la tienda (formato 57XXXXXXXXXX, sin +).
- * PENDIENTE en la hoja de la tienda. Mientras esté vacío, el pedido se copia al portapapeles
- * y se abre SOCIAL.whatsapp (los enlaces wa.me/message no aceptan texto prellenado).
- */
-export const SHOP_WHATSAPP_PHONE = "";
-
 /** Preventa de la camiseta del 2do aniversario: muestra "Historia" en el menú y en la cinta roja. Pásalo a false al cerrar la preventa. */
 export const PRESALE_ACTIVE = true;
 
@@ -60,10 +53,3 @@ export const TICKETS: TicketZone[] = [
     name: { es: "General", en: "General" }, prices: [96000, 108000, 120000],
     perks: { es: ["Entrada general", "Acceso a la barra"], en: ["General admission", "Bar access"] } },
 ];
-
-/**
- * Tienda en línea. Con NEXT_PUBLIC_SHOP=on aparece en el menú, el carrito queda visible y la
- * camiseta de /historia enlaza a la tienda en vez de WhatsApp. Las páginas /tienda existen siempre
- * (sin enlaces) para poder probarlas antes de abrir. Necesita el Worker con /api/shop/* (0003_tienda.sql).
- */
-export const SHOP_OPEN = process.env.NEXT_PUBLIC_SHOP === "on";

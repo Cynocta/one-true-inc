@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ToShop } from "@/features/shop/components/ToShop";
 import { PRODUCTS, productBySlug } from "@/features/shop/data/shop";
-import { SHOP_OPEN } from "@/shared/config/site";
 import { LANGS, type Lang } from "@/shared/i18n/config";
 import { tx } from "@/shared/lib/format";
 
@@ -18,7 +17,6 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     title: tx(p.name, lang),
     description: tx(p.pitch, lang),
     openGraph: { images: [p.photos[0].src] },
-    robots: SHOP_OPEN ? undefined : { index: false },
   };
 }
 

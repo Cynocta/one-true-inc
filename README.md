@@ -29,7 +29,7 @@ src/
     ui/                         animaciones (motion.tsx), Countdown, Carousel, Stats, PageHero, Ticker, Media, Brand (logo)
     layout/                     Header, Footer, SearchOverlay, transición entre páginas
     providers/  i18n/  lib/     idioma, textos de interfaz es.ts / en.ts, formatos (format.ts)
-    config/site.ts              redes, contacto, SHOP_OPEN
+    config/site.ts              redes, contacto, SITE_URL
     types.ts
 public/
   images/                       historia/ · instagram/ · merch/ (fotos del sitio)
@@ -53,5 +53,5 @@ Si se borra la entrada, se muestra automáticamente la ilustración generada (`F
 ## Pendiente
 - Logo oficial en SVG (hoy es una aproximación en CSS: `src/shared/ui/Brand.tsx`)
 - Fotos y datos reales de peleadores, carteleras y precios
-- Conectar boletería (hoy abre WhatsApp) y el formulario de contacto
+- Conectar el formulario de contacto
 - Textos legales

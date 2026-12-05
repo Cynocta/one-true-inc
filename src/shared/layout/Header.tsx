@@ -8,7 +8,7 @@ import { useI18n } from "@/shared/providers/I18nProvider";
 import { Wordmark } from "@/shared/ui/Brand";
 import { Ticker, type TickerItem } from "@/shared/ui/Ticker";
 import { cartCount, useCart } from "@/features/shop/lib/cart";
-import { PRESALE_ACTIVE, SHOP_OPEN, SOCIAL } from "@/shared/config/site";
+import { PRESALE_ACTIVE, SOCIAL } from "@/shared/config/site";
 import type { DictKey } from "@/shared/i18n";
 import { LANGS, type Lang } from "@/shared/i18n/config";
 import { nextEvent } from "@/features/events/lib/queries";
@@ -139,7 +139,7 @@ export function Header() {
             {RIGHT.map((n) => <NavLink key={n.path} path={n.path} k={n.key} />)}
             <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className={`${s.icon} ${s.hideMobile}`} aria-label="Instagram"><IconInstagram /></a>
             <LangSwitch className={s.hideMobile} />
-            {SHOP_OPEN && <CartLink />}
+            <CartLink />
             <button className={s.icon} onClick={() => setSearch(true)} aria-label={t("nav.search")}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="2.4" d="M10.5 3a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM16 16l5 5" /></svg>
             </button>

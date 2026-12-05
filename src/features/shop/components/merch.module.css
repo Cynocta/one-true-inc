@@ -64,7 +64,6 @@
 .cart footer p { margin: 0; font-size: 13px; color: #555; }
 .total { display: flex; justify-content: space-between; align-items: baseline; font: 700 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: .12em; }
 .total b { font-size: 28px; }
-.copied { color: #1f9d55; font-weight: 600; }
 
 @media (max-width: 900px) {
   .heroGrid { grid-template-columns: 1fr; }
