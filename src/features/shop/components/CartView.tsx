@@ -10,13 +10,14 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, fetchOrder, readUtm, type ServerOrder } from "@/features/checkout/lib/api";
+import { ApiError, CHECKOUT_LIVE, fetchOrder, readUtm, type ServerOrder } from "@/features/checkout/lib/api";
 import { openWompi, pendingOrder, startPayment } from "@/features/checkout/lib/wompi";
 import { useI18n } from "@/shared/providers/I18nProvider";
 import { skuInfo } from "@/features/shop/data/merch";
 import { DEPARTMENTS, productBySku } from "@/features/shop/data/shop";
 import { fmtMoney, href, tx } from "@/shared/lib/format";
 import { createShopOrder, sellable } from "../lib/api";
+import { demoShopOrder } from "../lib/demo";
 import { CART_MAX_QTY, cart, useCart } from "../lib/cart";
 import { SHOP_COPY } from "../copy/shop";
 import { skuLabel } from "../lib/label";
@@ -50,10 +51,12 @@ export function CartView() {
   const [left, setLeft] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [demoPaid, setDemoPaid] = useState<Order | null>(null);
   useEffect(() => setMounted(true), []);
 
   // Retomar el pedido en curso (volvió de un pago rechazado o recargó la página)
   useEffect(() => {
+    if (!CHECKOUT_LIVE) return;
     const id = pendingOrder.get();
     if (!id) return;
     fetchOrder(id).then((o) => {
@@ -66,6 +69,13 @@ export function CartView() {
 
   const pay = async () => {
     if (!order || paying) return;
+    // Demo: sin pasarela, el pago se aprueba al instante y no se cobra nada
+    if (!CHECKOUT_LIVE) {
+      setDemoPaid({ ...order, status: "paid", paid_at: new Date().toISOString() });
+      setOrder(null); cart.clear();
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      return;
+    }
     setPaying(true); setApiError(null);
     try {
       const p = await startPayment(order.id);
@@ -133,16 +143,17 @@ export function CartView() {
     if (!validate()) return;
     setBusy(true); setApiError(null); setBadSku(null);
     try {
-      const o = await createShopOrder({
+      const req = {
         items: lines.map((l) => ({ sku: l.sku, qty: l.qty })),
         buyer,
         shipping: method.needs_address ? { ...ship, method: method.code } : { method: method.code },
         replace: order?.id,
         utm: readUtm(params),
-      });
+      };
+      const o = CHECKOUT_LIVE ? await createShopOrder(req) : demoShopOrder(req);
       setOrder(o);
       setEditing(false);
-      pendingOrder.set(o.id);
+      if (CHECKOUT_LIVE) pendingOrder.set(o.id);
       window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "server";
@@ -160,6 +171,23 @@ export function CartView() {
 
   if (!mounted) return <p className="muted">{c.loading}</p>;
 
+  if (demoPaid) {
+    return (
+      <>
+        <p className={s.preview} role="note">⚠ {c.demo}</p>
+        <div className={co.result}>
+          <div className={`${co.resIcon} ${co.ok}`}>✓</div>
+          <h2>{c.paidTitle}</h2>
+          <div className={co.orderNo}>{c.order} <b>{demoPaid.number}</b> · {fmtMoney(demoPaid.total_cop)}</div>
+          <p>{c.paidSub}</p>
+        </div>
+        <div className={co.actions}>
+          <Link href={href(lang, "tienda")} className="btn btn-dark">{c.keepShopping}</Link>
+        </div>
+      </>
+    );
+  }
+
   if (!lines.length && !order) {
     return (
       <div className={s.empty}>
@@ -171,7 +199,7 @@ export function CartView() {
 
   return (
     <FieldCtx.Provider value={fieldCtx}>
-      <p className={s.preview} role="note">⚠ {c.preview}</p>
+      <p className={s.preview} role="note">⚠ {CHECKOUT_LIVE ? c.preview : c.demo}</p>
 
       <AnimatePresence initial={false}>
         {(apiError || (state === "error" && !catalog)) && (

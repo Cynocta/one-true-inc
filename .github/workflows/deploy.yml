@@ -52,10 +52,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # El checkout de boletas va conectado al servidor; los enlaces absolutos apuntan a pruebas
+      # Por ahora solo vistas: tienda y boletas en modo demo (sin Supabase ni Wompi).
+      # Al conectar el entorno de pruebas, agregar NEXT_PUBLIC_CHECKOUT_MODE: live.
       - run: npm run build
         env:
-          NEXT_PUBLIC_CHECKOUT_MODE: live
           NEXT_PUBLIC_SITE_URL: https://pruebas.onetrueinc.com
       # Que ningún buscador indexe el entorno de pruebas
       - name: noindex en el entorno de pruebas
