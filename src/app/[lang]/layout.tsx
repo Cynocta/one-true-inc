@@ -5,6 +5,7 @@ import { Footer } from "@/shared/layout/Footer";
 import { Header } from "@/shared/layout/Header";
 import { I18nProvider } from "@/shared/providers/I18nProvider";
 import { isLang, LANGS } from "@/shared/i18n/config";
+import { SITE_URL } from "@/shared/config/site";
 import { fontVars } from "../fonts";
 import "../globals.css";
 
@@ -16,6 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { lang } = await params;
   const en = lang === "en";
   return {
+    metadataBase: new URL(SITE_URL),
     title: { default: "One True — " + (en ? "The home of true boxing" : "La casa del verdadero boxeo"), template: "%s | One True" },
     description: en
       ? "One True Inc — professional boxing events in Colombia. TrueBoxing and TrueKnuckles."

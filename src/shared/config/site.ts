@@ -1,5 +1,11 @@
 import type { PricePhase, TicketZone } from "@/shared/types";
 
+/**
+ * URL pública del sitio: base para las URLs absolutas de Open Graph, Twitter y alternates.
+ * En pruebas se puede apuntar a https://pruebas.onetrueinc.com con NEXT_PUBLIC_SITE_URL.
+ */
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://onetrueinc.com";
+
 export const SOCIAL = {
   instagram: "https://www.instagram.com/onetrue.inc/",
   whatsapp: "https://wa.me/message/A3A7VHZJIA2YF1",
