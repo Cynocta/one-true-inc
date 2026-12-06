@@ -67,17 +67,17 @@ export function Mails() {
         {error && <p className={s.warnText} role="alert">{error}</p>}
         {!data ? <p className={s.note}>Cargando…</p> : !data.rows.length ? <Empty>No hay correos en esta vista.</Empty> : (
           <div className={s.tableWrap}>
-            <table className={`${s.table} ${s.clickRows}`}>
+            <table className={`${s.table} ${s.cards} ${s.clickRows}`}>
               <thead><tr><th>Fecha</th><th>Tipo</th><th>Para</th><th>Asunto</th><th>Pedido</th><th>Estado</th></tr></thead>
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.id} onClick={() => setOpenId(r.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setOpenId(r.id); }}>
-                    <td>{DATE(r.sent_at ?? r.claimed_at)}</td>
-                    <td>{KIND[r.kind] ?? r.kind}</td>
-                    <td>{r.to ?? "—"}{r.original_to && <><br /><small className={s.muted}>iba para {r.original_to}</small></>}</td>
-                    <td>{r.subject ?? "—"}</td>
-                    <td className={s.mono}>{r.order}</td>
-                    <td><State r={r} /></td>
+                    <td data-label="Fecha">{DATE(r.sent_at ?? r.claimed_at)}</td>
+                    <td data-label="Tipo">{KIND[r.kind] ?? r.kind}</td>
+                    <td data-label="Para">{r.to ?? "—"}{r.original_to && <><br /><small className={s.muted}>iba para {r.original_to}</small></>}</td>
+                    <td data-label="Asunto">{r.subject ?? "—"}</td>
+                    <td data-label="Pedido" className={s.mono}>{r.order}</td>
+                    <td data-label="Estado"><State r={r} /></td>
                   </tr>
                 ))}
               </tbody>

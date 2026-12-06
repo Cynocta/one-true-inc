@@ -1,0 +1,23 @@
+{
+  "name": "Panel One True",
+  "short_name": "One True",
+  "description": "Panel de la tienda y la boletería de One True",
+  "lang": "es",
+  "id": "/admin/",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0d0f",
+  "theme_color": "#08080a",
+  "icons": [
+    { "src": "/admin/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/admin/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Pedidos", "url": "/admin/#pedidos" },
+    { "name": "Inventario", "url": "/admin/#stock" },
+    { "name": "Resumen tienda", "url": "/admin/#tienda" }
+  ]
+}
