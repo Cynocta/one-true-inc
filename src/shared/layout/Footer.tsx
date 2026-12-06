@@ -39,8 +39,10 @@ export function Footer({ lang }: { lang: Lang }) {
           <h5>{t("foot.company")}</h5>
           <Link href={href(lang, "contacto")}>{t("foot.about")}</Link>
           <Link href={href(lang, "contacto")}>{t("nav.contact")}</Link>
-          <a href="#">{t("foot.terms")}</a>
-          <a href="#">{t("foot.privacy")}</a>
+          <Link href={href(lang, "legal/terminos")}>{t("foot.terms")}</Link>
+          <Link href={href(lang, "legal/envios")}>{t("foot.shipping")}</Link>
+          <Link href={href(lang, "legal/devoluciones")}>{t("foot.returns")}</Link>
+          <Link href={href(lang, "legal/privacidad")}>{t("foot.privacy")}</Link>
         </Reveal>
         <Reveal delay={0.15}>
           <h5>{t("foot.follow")}</h5>

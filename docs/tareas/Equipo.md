@@ -85,13 +85,13 @@ Diego tiene la parte más delicada (pagos y datos), así que **Mateo toma todo l
 - [ ] **Diseño de la tienda**: catálogo, producto (galería, tallas, agotados, "Quedan N"), carrito y checkout (formulario, envío, resumen, reloj de la reserva), resultado del pago (aprobado, pendiente, rechazado, vencido). Hoy funciona, pero el diseño es básico.
 - [ ] **Tabla de medidas** en el producto y fotos con fondo uniforme.
 - [ ] Estados vacíos, de carga y de error; revisión en celular; accesibilidad (foco, teclado, contraste); textos en inglés (`src/features/shop/copy/`).
-- [ ] **Páginas legales con contenido**: términos, envíos, cambios y devoluciones (derecho de retracto, Ley 1480), privacidad (Ley 1581). Van como contenido estático en `src/features/` (módulo de páginas legales) y se enlazan desde el pie de página, que hoy apunta a `#`. Los textos los valida One True.
+- [x] **Páginas legales** (borrador): términos, envíos, cambios y devoluciones (Ley 1480) y privacidad (Ley 1581) en `src/features/legal/`, `/es/legal/<página>/`, enlazadas desde el pie. *Falta: que One True valide los textos y completar razón social/NIT/dirección en `LEGAL_ENTITY`.*
 - [ ] **Diseño de los correos** en `emails/pedido.ts`: ya existen versiones básicas y funcionando de la confirmación, el "va en camino" y el aviso de venta. Hay que darles el diseño de marca (logo, tipografía, colores) sin romper las reglas del archivo: estilos en línea, ancho 600 px, `esc()` en todo dato. `npm run emails:preview` genera vistas en `emails/.preview/` para revisarlas. Probar en Gmail y Outlook en celular.
 - [ ] **Diseño del panel**: login y TOTP, Pedidos (tabla, filtros, detalle), Inventario, Alertas, Personal. El encabezado del panel no debe mostrar el evento de boletería en las secciones de tienda, y el panel debe servir en celular para despachar.
-- [ ] **Resumen de la tienda en el panel** (solo admin): ventas por día, por producto y por talla, medio de pago y total para liquidar la participación de Cynocta. Se arma con la API de exportar que ya existe; si hace falta un dato que no trae, pedírselo a Diego.
+- [x] **Resumen de la tienda en el panel** (solo admin): ventas por día, por producto y por talla, medio de pago y total para liquidar la participación de Cynocta. Se arma con la API de exportar que ya existe; si hace falta un dato que no trae, pedírselo a Diego. *Hecho en `ShopSummary.tsx`.*
 - [ ] **Pruebas de punta a punta con Playwright** (en `e2e/`): catálogo → producto → carrito → checkout → resultado, más agotados, preventa llena y reserva vencida. Que corran contra `pruebas.onetrueinc.com`.
 - [ ] **Probar en sandbox** cuando el entorno esté arriba: correr la lista de [entorno-desarrollo.md](entorno-desarrollo.md#lista-de-pruebas-de-pagos-sandbox) y reportar en un issue lo que falle.
-- [ ] SEO e imágenes OG de tienda y productos, `sitemap.xml` y `robots.txt`; analítica sin cookies (Cloudflare Web Analytics).
+- [ ] SEO e imágenes OG de tienda y productos y analítica sin cookies (Cloudflare Web Analytics). *`sitemap.xml` y `robots.txt` ya están (`src/app/sitemap.ts`, `robots.ts`).*
 - [ ] **Contenido con One True**: ser el punto de contacto para medidas, fotos, stock por talla, textos legales, reglas de envío y preventa, y quién despacha. Llevar la lista en un issue.
 
 **Después**
