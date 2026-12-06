@@ -11,7 +11,8 @@
     "preview": "npm run build && wrangler dev --port 8787",
     "cf-types": "wrangler types worker/worker-configuration.d.ts",
     "db:bundle": "node scripts/sql-bundle.mjs",
-    "emails:preview": "node scripts/emails-preview.mjs"
+    "emails:preview": "node scripts/emails-preview.mjs",
+    "panel:demo": "node scripts/panel-demo.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
