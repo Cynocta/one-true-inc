@@ -206,7 +206,8 @@ Runbook (`scripts/dr-restaurar.sh`, por escribir y ensayar):
 
 **Simulacro**: primero restaurar en un contenedor del mismo VPS (ya hecho con el dump). Después,
 un simulacro completo en un VPS desechable (Hostinger por horas u otro proveedor con prueba
-gratis), cronometrado, que termina con una compra de prueba.
+gratis), cronometrado, que termina con una compra de prueba. **Hecho en el PC el 2026-12-10**
+(ver C5 abajo): RTO 8 min sin contar instalar el servidor.
 
 ---
 
@@ -583,7 +584,16 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
    - [x] 0014 aplicada en el VPS (2026-12-10, con backup previo): catálogo idéntico antes y
          después, contadores cuadrados; `monitor.sh` avisa si alguno se descuadra.
    - [ ] A y G: con un Supabase de pruebas completo (Kong + PostgREST), k6 desde fuera.
-5. Simulacro completo de DR en un VPS desechable.
+5. Simulacro completo de DR. **Hecho en el PC (2026-12-10), `infra/dr/simulacro.sh`.**
+   - [x] Sin tocar el VPS: B2 → sha256 → Supabase v0.8.6 con la config de producción → base física
+         + 45 WAL (PITR al final, promovida) → Storage → 11 servicios sanos → Auth, REST con la
+         llave del Worker, Storage, RLS y contadores por Kong. **RTO 8 min 19 s** (unos 6 min eran
+         una espera mal medida, ya corregida); **RPO real ~10 min** respecto al fin del simulacro.
+   - [ ] Repetirlo con las contraseñas de cifrado y la llave maestra de B2 desde **la copia
+         guardada** (esta vez se tomaron del VPS: no prueba que la copia sirva).
+   - [ ] Secreto testigo en el Vault de producción para comprobar `pgsodium_root.key` (necesita
+         autorización: escribe en producción).
+   - [ ] Con corte real de DNS y compra de prueba (punto D2).
 
 ### D. Requiere tu autorización por tocar producción
 1. ~~Reinicio de `db` para WAL-G (B1)~~ hecho con WAL nativo + rclone (2026-12-10).

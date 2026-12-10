@@ -282,6 +282,9 @@ el repo.
 15. **Tráfico**: cambiar el registro A de `api.onetrueinc.com` en Cloudflare (TTL ~5 min),
     esperar el certificado de Caddy, quitar el modo mantenimiento y vigilar el monitor una hora.
 
+**Ensayo automatizado:** `bash infra/dr/simulacro.sh` (PC con Docker Desktop) hace los pasos 3–8
+y las pruebas del 14 contra localhost, y borra todo al final. Primer ensayo (2026-12-10): OK, 8 min.
+
 **RPO ≤ 6 min** (5 de `archive_timeout` + 1 del timer); **24 h** si solo quedara el
 `pg_dump`. **RTO ~2 h** con el procedimiento ensayado (la primera vez, ~4 h), donde la mayor
 parte es instalar y verificar.
