@@ -14,14 +14,15 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    // Proyecto de Supabase DE PRUEBAS (nunca el de producción, que usa la página de Próximamente en main).
+    // Proyecto de Supabase DE PRUEBAS: Supabase Cloud "one-true-inc" (rtaflovadzoanspemxbh).
+    // Nunca el de producción (Supabase del VPS, api.onetrueinc.com, que usa main).
     // Vacío = la API responde "config" (503) y no toca ninguna base. Ver docs/entorno-desarrollo.md.
-    "SUPABASE_URL": "",
+    "SUPABASE_URL": "https://rtaflovadzoanspemxbh.supabase.co",
     // Wompi sandbox. La llave pública (pub_test_…) se agrega aquí cuando la tengamos; vacía = pagos apagados.
     "WOMPI_API_URL": "https://sandbox.wompi.co/v1",
     "WOMPI_PUBLIC_KEY": "",
     // Llave publicable de Supabase (sb_publishable_… o la anon del VPS): la usa el login del panel.
-    "SUPABASE_PUBLISHABLE_KEY": "",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_OIDRw7tzCsJ7Pb1GJmTX5Q_s17ouz4F",
     // Nombre del ambiente en las alertas de Telegram (docs/monitoreo.md)
     "ALERT_ENV": "pruebas",
     // Correos (Resend, worker/mail.ts). El dominio debe estar verificado en Resend.

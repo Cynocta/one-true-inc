@@ -20,7 +20,7 @@ const migrations = fs.readdirSync(path.join(dir, "migrations"))
 if (!migrations.length) { console.error(`No hay migraciones desde ${desde}`); process.exit(1); }
 
 // Cada semilla va justo después de la migración que crea sus tablas
-const SEEDS = { "0001": ["seed.sql"], "0002": prod ? [] : ["seed_demo_ventas.sql"], "0003": ["seed_tienda.sql"] };
+const SEEDS = { "0001": ["seed.sql"], "0002": prod ? [] : ["seed_demo_ventas.sql"], "0003": ["seed_tienda.sql", "seed_tienda_catalogo.sql"] };
 
 const parts = [];
 for (const m of migrations) {
