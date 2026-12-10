@@ -86,7 +86,7 @@ Cada mensaje dice: **qué pasó, pedido o referencia, ambiente (sandbox/producci
 - [x] Worker: todo `/api/*` envuelto (excepción → `api.exception`); errores de Supabase separados en caída (`api.supabase_down`, 5xx o sin conexión) y fallo de una función (`api.db_error`, 4xx); Wompi caído (`api.wompi_down`); alertas de `confirm_payment` (monto, cobro doble, tardío, anulado, stock negativo); cron con `payment.pending_long`, `cron.failed` y latido a `ALERT_HEARTBEAT_URL`.
 - [x] `GET /api/health`: 200 si la base responde, 503 si no (también dice si pagos y webhook están configurados).
 - [x] Probado en local con Telegram y Wompi simulados: firma inválida ×3 → 1 aviso; monto distinto, cobro doble, pago tardío y pago pendiente largo → 1 aviso cada uno con el pedido; base caída ×3 → 1 aviso y health 503; el cron no repite el aviso del mismo pedido.
-- [ ] **Crear el bot** con @BotFather, el grupo "OneTrue · Alertas" (agregar el bot) y sacar el id del grupo. Cargar en el Worker: `npx wrangler secret put ALERT_TELEGRAM_TOKEN` y `npx wrangler secret put ALERT_TELEGRAM_CHAT`.
+- [x] (2026-12-10) Bot @Alertas_Cybot y grupo "OneTrue · Alertas" (grupo básico: si Telegram lo convierte en supergrupo cambia el id y hay que actualizarlo). Secretos cargados en el Worker de pruebas y en `/etc/onetrue/alertas.env` del VPS. Producción: cargar los mismos al desplegarla.
 - [ ] Aplicar `0005_monitoreo.sql` en Supabase.
 
 Ejemplo de mensaje:

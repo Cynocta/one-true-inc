@@ -81,7 +81,7 @@ Firewall: ufw `deny incoming` salvo 22, 80, 443. Comprobado desde fuera: 5432, 6
 ├── scripts/wal/               backup continuo con WAL (copia de infra/backup-wal/scripts)
 ├── volumes/proxy/caddy-onetrue/Caddyfile   HTTPS solo API (activo)
 └── docker-compose.onetrue-caddy.yml        Caddy con nuestro Caddyfile (activo)
-/etc/onetrue/                  alertas.env (Telegram, opcional), backup-wal.env
+/etc/onetrue/                  alertas.env (Telegram, activo desde 2026-12-10), backup-wal.env
 /var/lib/backup-wal/           WAL ya subido (2 días), estado para el monitor
 /opt/src/supabase              clon oficial usado para la instalación
 /root/.env.supabase.inicial    copia del .env recién generado (600)
@@ -447,4 +447,4 @@ Migraciones nuevas: `npm run db:bundle -- --desde NNNN`, copiar con `scp` y apli
       pruebas.onetrueinc.com) **no** usa esta base; tendrá un Supabase de pruebas aparte
       (p. ej. proyecto gratis en Supabase Cloud; este VPS de 8 GB no aguanta dos stacks).
 - [ ] Cambiar la contraseña de root (se compartió en un chat).
-- [ ] Alertas: correr `scripts/configurar-alertas.sh` con el bot de Telegram (el monitor ya corre).
+- [x] Alertas por Telegram activas (2026-12-10). Pendiente: rotar el token (`/revoke` en @BotFather) y cargarlo con `scripts/configurar-alertas.sh`.

@@ -495,7 +495,7 @@ Propuesta:
 - [x] Scripts y configuración del VPS versionados en `infra/vps/` (sin secretos).
 - [x] PoC de B2 aprobada y pasada (2026-12-10). `backup.sh` listo para B2 (`dump/`, ocultar en vez de borrar, semanales 4 semanas; probado).
 - [x] B2 producción (2026-12-10): copia externa diaria cifrada del dump, verificada bajándola de B2. RPO externo: 24 h hasta activar el WAL (bloque B).
-- [ ] Telegram: bot y grupo → `configurar-alertas.sh` en el VPS y secretos del Worker.
+- [x] Telegram (2026-12-10): @Alertas_Cybot en "OneTrue · Alertas"; VPS (`/etc/onetrue/alertas.env`, mensaje de prueba recibido) y Worker de pruebas. Pendiente: rotar el token con `/revoke` (se pegó en el chat).
 - [ ] Snapshot manual en Hostinger y revisar el backup semanal del plan.
 
 ### B. Ventana de mantenimiento (minutos, con backup y snapshot)
