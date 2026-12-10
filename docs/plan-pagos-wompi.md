@@ -173,7 +173,7 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 
 - Boletería con Wompi sobre las mismas piezas (pagos, webhook, conciliación, panel). Su etapa 1 ya está hecha (sección 5); falta la emisión de boletas con QR, el envío y la lectura en la puerta.
 - Links de pago para pedidos por WhatsApp, enlazados a un pedido con `channel = 'whatsapp'`.
-- PayPal para compradores internacionales (contrato v4), como otro `provider` en `payments`.
+- PayPal para compradores internacionales (contrato v4), como otro `provider` en `payments`. Plan y decisiones: [plan-paypal.md](plan-paypal.md); esquema preparado en la migración 0015.
 - PPV, si llega a esta plataforma.
 
 ---
