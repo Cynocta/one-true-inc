@@ -25,6 +25,12 @@
  *  WOMPI_EVENTS_SECRET  test_events_… / prod_events_… para validar el webhook. Obligatorio para el webhook.
  *  WOMPI_PRIVATE_KEY    prv_test_… / prv_prod_… solo para la conciliación (buscar transacciones por referencia).
  *  IP_SALT              sal para el hash de IP (opcional)
+ *  TURNSTILE_SECRET_KEY Turnstile (anti-bots) al crear pedidos. Vacío = apagado. La llave del sitio va en
+ *                       NEXT_PUBLIC_TURNSTILE_SITE_KEY al compilar el front.
+ * Bindings opcionales (wrangler.jsonc): ORDER_LIMITER (límite por IP al crear pedidos y pagos),
+ *  OUTBOX (D1, cola de webhooks de Wompi: worker/outbox.ts).
+ * Protección de ventas (docs/plan-contingencia.md §4.4): caché de 5–10 s en el borde para catálogo y
+ *  disponibilidad, Idempotency-Key en la creación de pedidos (migración 0013), límite por IP y Turnstile.
  * Alertas al equipo (Telegram, ops_events): ver worker/ops.ts y docs/monitoreo.md.
  *
  *  POST /api/resend/webhook             eventos de Resend (entregado, rebotado, spam…), firmados con Svix (worker/resend.ts)
@@ -37,6 +43,7 @@ import { clean, json, rpc, sha256 } from "./lib";
 import { afterPayment, retryMails } from "./mail";
 import { resendWebhook } from "./resend";
 import { dbAlertCode, notify, notifyPaymentAlerts, supabaseHeaders } from "./ops";
+import { confirmFromOutbox, markApplied, replayPending, save as saveEvent, stuckCount, type WompiTx } from "./outbox";
 
 declare global {
   interface Env {
@@ -48,6 +55,8 @@ declare global {
     WOMPI_INTEGRITY_SECRET?: string;
     WOMPI_EVENTS_SECRET?: string;
     WOMPI_PRIVATE_KEY?: string;
+    TURNSTILE_SECRET_KEY?: string;
+    ORDER_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   }
 }
 
@@ -60,7 +69,7 @@ const DB_ERRORS: Record<string, number> = {
   event_closed: 410, zone: 422, no_phase: 410, units: 422, qty: 422, max: 422, buyer: 422, consent: 422,
   addon: 422, unit_taken: 409, sold_out: 409, addon_sold_out: 409, rate: 429,
   items: 422, sku: 422, shipping: 422, address: 422, out_of_stock: 409, preorder_full: 409,
-  already_paid: 409, expired: 410, amount: 422, attempts: 429, reference: 404, tx: 422,
+  already_paid: 409, expired: 410, amount: 422, attempts: 429, reference: 404, tx: 422, idempotency: 422,
 };
 const TX_RE = /^[0-9A-Za-z-]{5,64}$/;
 const SKU_RE = /^[A-Z0-9-]{2,40}$/;
@@ -73,7 +82,7 @@ export default {
     // Sin proyecto de Supabase configurado, la API no hace nada (y no alerta: es configuración, no una falla)
     if (!env.SUPABASE_URL) return json({ error: "config" }, 503);
     try {
-      return await route(req, url, env);
+      return await route(req, url, env, ctx);
     } catch (e) {
       // Cualquier error no controlado: respuesta genérica al cliente y alerta al equipo
       const path = url.pathname.replace(/\/[0-9a-f-]{36}(?=\/|$)/gi, "/:id");
@@ -89,7 +98,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-async function route(req: Request, url: URL, env: Env): Promise<Response> {
+async function route(req: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
     const path = url.pathname.replace(/\/+$/, "");
 
     if (path === "/api/health") return health(env);
@@ -105,7 +114,7 @@ async function route(req: Request, url: URL, env: Env): Promise<Response> {
     }
     if (path === "/api/availability") {
       if (req.method !== "GET") return json({ error: "method" }, 405);
-      return availability(url, env);
+      return cached(url, ctx, () => availability(url, env));
     }
     if (path === "/api/orders") {
       if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -113,7 +122,7 @@ async function route(req: Request, url: URL, env: Env): Promise<Response> {
     }
     if (path === "/api/shop/catalog") {
       if (req.method !== "GET") return json({ error: "method" }, 405);
-      return shopCatalog(env);
+      return cached(url, ctx, () => shopCatalog(env));
     }
     if (path === "/api/shop/orders") {
       if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -122,6 +131,8 @@ async function route(req: Request, url: URL, env: Env): Promise<Response> {
     const pay = path.match(/^\/api\/orders\/([^/]+)\/pay$/);
     if (pay) {
       if (req.method !== "POST") return json({ error: "method" }, 405);
+      const limited = await rateLimit(req, env);
+      if (limited) return limited;
       return startPayment(req, pay[1], env);
     }
     const m = path.match(/^\/api\/orders\/([^/]+)$/);
@@ -130,6 +141,59 @@ async function route(req: Request, url: URL, env: Env): Promise<Response> {
       return getOrder(m[1], url.searchParams.get("tx"), env);
     }
     return json({ error: "not_found" }, 404);
+}
+
+/**
+ * Caché en el borde (Cache API del PoP de Cloudflare) para lecturas públicas. Respeta el
+ * cache-control de la respuesta (5–10 s): con miles de visitantes, cada PoP hace ~1 consulta
+ * cada pocos segundos en vez de una por visitante. Solo guarda respuestas 200. En *.workers.dev
+ * la Cache API no guarda nada (funciona igual, sin caché).
+ */
+async function cached(url: URL, ctx: ExecutionContext, load: () => Promise<Response>): Promise<Response> {
+  const key = new Request(url.toString(), { method: "GET" });
+  const cache = (caches as unknown as { default: Cache }).default;
+  const hit = await cache.match(key).catch(() => undefined);
+  if (hit) return hit;
+  const res = await load();
+  if (res.status === 200 && /max-age=\d+/.test(res.headers.get("cache-control") ?? "")) {
+    ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+  }
+  return res;
+}
+
+/**
+ * Límite por IP (binding ORDER_LIMITER, contador por PoP). Generoso a propósito: en Colombia muchos
+ * celulares comparten IP (CGNAT). Frena ráfagas de bots; la base tiene su propio límite de
+ * pedidos pendientes por IP y Turnstile filtra el resto.
+ */
+async function rateLimit(req: Request, env: Env): Promise<Response | null> {
+  if (!env.ORDER_LIMITER) return null;
+  const ip = req.headers.get("cf-connecting-ip") || "0.0.0.0";
+  const { success } = await env.ORDER_LIMITER.limit({ key: ip }).catch(() => ({ success: true }));
+  return success ? null : json({ error: "rate" }, 429);
+}
+
+/**
+ * Turnstile: verifica el token del navegador con Cloudflare. Se pasa la llave de idempotencia
+ * como idempotency_key para que el reintento de la misma compra (mismo token) siga siendo válido.
+ */
+async function turnstileOk(env: Env, token: string, ip: string | null, idem: string | null): Promise<boolean> {
+  if (!env.TURNSTILE_SECRET_KEY) return true;
+  if (!token || token.length > 2048) return false;
+  const form = new FormData();
+  form.append("secret", env.TURNSTILE_SECRET_KEY);
+  form.append("response", token);
+  if (ip) form.append("remoteip", ip);
+  if (idem) form.append("idempotency_key", idem);
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form, signal: AbortSignal.timeout(5000) });
+    const d = (await r.json()) as { success?: boolean; "error-codes"?: string[] };
+    return d.success === true;
+  } catch (e) {
+    // Turnstile caído: no se bloquean las ventas por eso (los otros límites siguen activos)
+    await notify(env, { code: "api.exception", key: "turnstile", message: `Turnstile no respondió: ${String(e).slice(0, 150)}` });
+    return true;
+  }
 }
 
 /* ---------- Tareas programadas (cada 5 min) ---------- */
@@ -202,6 +266,12 @@ async function cron(env: Env): Promise<void> {
     // Panel: sesiones e intentos de inicio viejos
     await rpc(env, "admin_cleanup", {});
 
+    // Cola de webhooks (D1): eventos de Wompi que llegaron con la base caída
+    const replay = await replayPending(env, (tx) => applyWompiTx(env, tx, "cola de webhooks"));
+    if (replay.failed) await notify(env, { code: "cron.failed", key: "outbox", message: `Cola de webhooks: la base sigue rechazando confirm_payment (${replay.applied} aplicados en esta pasada)` });
+    const stuck = await stuckCount(env);
+    if (stuck) await notify(env, { code: "cron.failed", key: "outbox-stuck", message: `${stuck} avisos de Wompi llevan más de 30 min sin aplicarse (cola D1). Revisar la base.` });
+
     // Conciliación: pedidos con intento de pago cuyo resultado no llegó por webhook
     await reconcile(env);
 
@@ -247,7 +317,8 @@ async function wompiWebhook(req: Request, env: Env): Promise<Response> {
     signature?: { properties?: string[]; checksum?: string };
   };
   let ev: WompiEvent;
-  try { ev = await req.json(); } catch { return json({ error: "json" }, 400); }
+  const raw = await req.text();
+  try { ev = JSON.parse(raw); } catch { return json({ error: "json" }, 400); }
 
   const props = ev?.signature?.properties;
   const given = String(ev?.signature?.checksum ?? req.headers.get("x-event-checksum") ?? "").toLowerCase();
@@ -270,17 +341,33 @@ async function wompiWebhook(req: Request, env: Env): Promise<Response> {
   const expectedEnv = (env.WOMPI_PUBLIC_KEY ?? "").startsWith("pub_prod_") ? "prod" : "test";
   if (ev.environment && ev.environment !== expectedEnv) return json({ ok: true, ignored: "environment" });
 
-  const r = await rpc(env, "confirm_payment", { p_tx: ev.data?.transaction ?? {}, p_source: "webhook", p_order: null });
+  // Primero a la cola fuera del VPS: si la base no responde, el cron lo aplica después
+  const tx = ev.data?.transaction ?? {};
+  const saved = await saveEvent(env, tx, raw);
+  let result: "applied" | "ignored" | "retry";
+  try { result = await applyWompiTx(env, tx, "webhook"); }
+  catch { result = "retry"; } // sin conexión con la base (rpc ya alertó)
+  if (result === "retry") {
+    // Guardado en la cola: se responde 200 y Wompi deja de insistir; sin cola, 500 para que reintente
+    return saved ? json({ ok: true, queued: true }) : json({ error: "retry" }, 500);
+  }
+  await markApplied(env, saved, result === "ignored" ? "ignored" : undefined);
+  return json({ ok: true });
+}
+
+/** Aplica una transacción de Wompi (webhook o cola) con confirm_payment, alertas y correos. */
+async function applyWompiTx(env: Env, tx: WompiTx, source: string): Promise<"applied" | "ignored" | "retry"> {
+  const r = await confirmFromOutbox(env, tx);
   if (!r.ok) {
     const err = (await r.json().catch(() => ({}))) as { message?: string };
-    if (err.message === "reference" || err.message === "tx") return json({ ok: true, ignored: err.message });
-    await notify(env, { code: dbAlertCode(r.status), key: "confirm_payment", message: `webhook → confirm_payment ${r.status} ${err.message ?? ""}`, data: { referencia: String(ev.data?.transaction?.reference ?? "?") } });
-    return json({ error: "retry" }, 500);
+    if (err.message === "reference" || err.message === "tx") return "ignored";
+    await notify(env, { code: dbAlertCode(r.status), key: "confirm_payment", message: `${source} → confirm_payment ${r.status} ${err.message ?? ""}`, data: { referencia: String(tx.reference ?? "?") } });
+    return "retry";
   }
   const applied = (await r.json()) as { alerts?: string[]; id?: string; number?: string; kind?: string; status?: string; changed?: boolean };
-  await notifyPaymentAlerts(env, applied, "webhook");
+  await notifyPaymentAlerts(env, applied, source);
   await afterPayment(env, applied);
-  return json({ ok: true });
+  return "applied";
 }
 
 /** Comparación en tiempo constante (no revela cuántos caracteres coinciden) */
@@ -312,6 +399,7 @@ interface CommonBody {
   replace?: string; // orden anterior del mismo navegador (volvió atrás y cambió algo)
   utm?: Record<string, string>;
   website?: string; // honeypot: los humanos no lo ven
+  turnstile?: string; // token de Turnstile (si está activo)
 }
 
 interface OrderBody extends CommonBody {
@@ -338,9 +426,20 @@ async function readOrderRequest<T extends CommonBody>(req: Request, env: Env) {
   if (!(req.headers.get("content-type") || "").includes("application/json")) return json({ error: "content_type" }, 415);
   if (Number(req.headers.get("content-length") || 0) > 8_000) return json({ error: "too_large" }, 413);
 
+  const limited = await rateLimit(req, env);
+  if (limited) return limited;
+
+  // Llave de idempotencia (UUID del navegador): el reintento de la misma compra devuelve el mismo pedido
+  const idemRaw = req.headers.get("idempotency-key");
+  if (idemRaw !== null && !UUID_RE.test(idemRaw)) return json({ error: "idempotency" }, 422);
+  const idem = idemRaw ? idemRaw.toLowerCase() : null;
+
   let body: T;
   try { body = await req.json(); } catch { return json({ error: "json" }, 400); }
   if (!body || typeof body !== "object" || body.website) return json({ error: "server" }, 400);
+
+  const ip = req.headers.get("cf-connecting-ip");
+  if (!(await turnstileOk(env, String(body.turnstile ?? ""), ip, idem))) return json({ error: "turnstile" }, 403);
 
   const b = body.buyer ?? {};
   const phone = normalizePhone(b.phone);
@@ -362,13 +461,13 @@ async function readOrderRequest<T extends CommonBody>(req: Request, env: Env) {
 
   if (!env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
   const ipHash = await sha256((req.headers.get("cf-connecting-ip") || "0.0.0.0") + (env.IP_SALT || "onetrue-checkout"));
-  return { body, buyer, replace, utm, ipHash };
+  return { body, buyer, replace, utm, ipHash, idem };
 }
 
 async function createOrder(req: Request, env: Env): Promise<Response> {
   const read = await readOrderRequest<OrderBody>(req, env);
   if (read instanceof Response) return read;
-  const { body, buyer, replace, utm, ipHash } = read;
+  const { body, buyer, replace, utm, ipHash, idem } = read;
 
   const event = String(body.event ?? "");
   const zone = String(body.zone ?? "");
@@ -382,7 +481,8 @@ async function createOrder(req: Request, env: Env): Promise<Response> {
     if (SLUG_RE.test(k) && Number.isInteger(v) && v > 0 && v <= 20) addons[k] = v;
   }
 
-  const r = await rpc(env, "checkout_create_order", {
+  const r = await rpc(env, idem ? "checkout_create_order_once" : "checkout_create_order", {
+    ...(idem ? { p_key: idem } : {}),
     p_event: event,
     p_zone: zone,
     p_units: units.length ? units : null,
@@ -394,7 +494,8 @@ async function createOrder(req: Request, env: Env): Promise<Response> {
     p_ip_hash: ipHash,
   });
   if (!r.ok) return dbError(env, r, "checkout_create_order");
-  return json(await r.json(), 201);
+  const order = (await r.json()) as { replayed?: boolean };
+  return json(order, order.replayed ? 200 : 201);
 }
 
 /* ---------- Tienda ---------- */
@@ -410,7 +511,7 @@ async function shopCatalog(env: Env): Promise<Response> {
 async function createShopOrder(req: Request, env: Env): Promise<Response> {
   const read = await readOrderRequest<ShopOrderBody>(req, env);
   if (read instanceof Response) return read;
-  const { body, buyer, replace, utm, ipHash } = read;
+  const { body, buyer, replace, utm, ipHash, idem } = read;
 
   const items = (Array.isArray(body.items) ? body.items.slice(0, 10) : [])
     .map((i) => ({ sku: String(i?.sku ?? "").toUpperCase(), qty: Number(i?.qty) }))
@@ -426,7 +527,8 @@ async function createShopOrder(req: Request, env: Env): Promise<Response> {
     department: clean(sh.department, 60),
   };
 
-  const r = await rpc(env, "shop_create_order", {
+  const r = await rpc(env, idem ? "shop_create_order_once" : "shop_create_order", {
+    ...(idem ? { p_key: idem } : {}),
     p_items: items,
     p_buyer: buyer,
     p_shipping: shipping,
@@ -435,7 +537,8 @@ async function createShopOrder(req: Request, env: Env): Promise<Response> {
     p_ip_hash: ipHash,
   });
   if (!r.ok) return dbError(env, r, "shop_create_order");
-  return json(await r.json(), 201);
+  const order = (await r.json()) as { replayed?: boolean };
+  return json(order, order.replayed ? 200 : 201);
 }
 
 async function getOrder(id: string, tx: string | null, env: Env): Promise<Response> {

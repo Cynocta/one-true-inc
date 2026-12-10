@@ -457,10 +457,10 @@ Opción a evaluar: un VPS más cerca de Colombia, si el proveedor lo ofrece, rec
 | Doble pago, monto distinto, pago tardío o después de reembolso | **Detectado**: marca `needs_review` y avisa |
 | Conciliación | **Sí.** Cron cada 5 min pregunta a Wompi por las referencias pendientes (necesita `WOMPI_PRIVATE_KEY`) |
 | Reservas vencidas | **Sí.** Se cuentan solo si `expires_at > now()` (aunque el cron se atrase) y el cron las cancela |
-| Pedidos duplicados | Parcial (ver idempotency key, 4.4) |
+| Pedidos duplicados | **Sí** (2026-12-10): `Idempotency-Key` + reintento con la misma llave (migración 0013) |
 | **Una confirmación = un juego de boletas** | **No existe todavía** (no hay emisión) |
 | Boleta pendiente emitible después | No existe |
-| Webhook que llega con el VPS caído | El Worker responde error; **no queda registro fuera del VPS**. La conciliación lo recupera **si el pedido sigue en la base**; si se restauró un backup anterior, ese pedido no existe |
+| Webhook que llega con el VPS caído | **Cola en D1** (2026-12-10): queda guardado fuera del VPS y el cron lo aplica al volver la base; tras restaurar un backup se marcan para reaplicar los posteriores al punto restaurado |
 
 Propuesta:
 1. **Emitir boletas dentro de `confirm_payment`**, en la misma transacción que marca `paid`:
@@ -495,7 +495,7 @@ Propuesta:
 - [x] Scripts y configuración del VPS versionados en `infra/vps/` (sin secretos).
 - [x] PoC de B2 aprobada y pasada (2026-12-10). `backup.sh` listo para B2 (`dump/`, ocultar en vez de borrar, semanales 4 semanas; probado).
 - [x] B2 producción (2026-12-10): copia externa diaria cifrada del dump, verificada bajándola de B2. RPO externo: 24 h hasta activar el WAL (bloque B).
-- [x] Telegram (2026-12-10): @Alertas_Cybot en "OneTrue · Alertas"; VPS (`/etc/onetrue/alertas.env`, mensaje de prueba recibido) y Worker de pruebas. Pendiente: rotar el token con `/revoke` (se pegó en el chat).
+- [x] Telegram (2026-12-10): @Alertas_Cybot en "OneTrue · Alertas"; VPS (`/etc/onetrue/alertas.env`, mensaje de prueba recibido) y Worker de pruebas. Token rotado el mismo día (el viejo responde 401).
 - [ ] Snapshot manual en Hostinger y revisar el backup semanal del plan.
 
 ### B. Ventana de mantenimiento (minutos, con backup y snapshot)
@@ -519,6 +519,18 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
 1. Emisión de boletas en `confirm_payment` + QR firmado (migración nueva; la 0012 ya es la de timeouts).
 2. Escáner PWA offline (`/admin/puerta`, IndexedDB, `POST /api/door/scans`).
 3. Caché del Worker, Turnstile, idempotency key, outbox de webhooks.
+   **Hecho en código (2026-12-10), probado en local; falta desplegar:**
+   - [x] Caché de 5–10 s en el borde para catálogo y disponibilidad (Cache API): 3 visitas → 1 consulta.
+   - [x] `Idempotency-Key`: migración 0013 (`order_requests` + `shop_create_order_once` /
+         `checkout_create_order_once`); el navegador reintenta una vez con la misma llave.
+         Probado en Postgres desechable: 20 peticiones simultáneas con la misma llave → 1 pedido.
+   - [x] Límite por IP con el binding nativo de Workers (`ORDER_LIMITER`, 20/min por PoP): 21.ª → 429.
+   - [x] Turnstile (modo invisible salvo desafío), apagado hasta crear el widget y cargar
+         `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+   - [x] Cola de webhooks en **D1** (no R2: exige tarjeta). El webhook guarda el evento firmado antes
+         de tocar la base; si la base no responde, contesta 200 y el cron lo aplica al volver.
+         Probado: evento con la base caída → `replayed` en el siguiente cron.
+   - [ ] Aplicar 0013 en la base del VPS (aditiva) antes de desplegar el front nuevo en producción.
 4. Pruebas de carga A–G sobre una copia.
 5. Simulacro completo de DR en un VPS desechable.
 

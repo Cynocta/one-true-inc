@@ -24,6 +24,7 @@ import {
   ADDONS, cardBrand, cardOutcome, digits, expValid, formatCard, formatExp, HOLD_SECONDS,
   luhn, NEQUI_DECLINE_PHONE, orderNumber, PSE_BANKS, TEST_CARDS, ticketCode, type Method, type Outcome,
 } from "../lib/demo";
+import { useTurnstile } from "../lib/turnstile";
 import { ApiError, CHECKOUT_LIVE as LIVE, createOrder, fetchAvailability, readUtm, type Availability, type ServerOrder } from "../lib/api";
 import s from "./checkout.module.css";
 
@@ -37,6 +38,7 @@ type Issued = { order: string; tickets: { code: string; qr: string }[] };
 export function Checkout() {
   const { lang } = useI18n();
   const c = CHECKOUT_COPY[lang];
+  const human = useTurnstile(lang);
   const params = useSearchParams();
   const events = upcomingEvents();
 
@@ -141,6 +143,7 @@ export function Checkout() {
         buyer,
         replace: order?.id,
         utm: readUtm(params),
+        turnstile: await human.token(),
       });
       setOrder(o);
       setLeft(Math.max(0, Math.round((new Date(o.expires_at).getTime() - Date.now()) / 1000)));
@@ -156,6 +159,7 @@ export function Checkout() {
       }
       setApiError(c.errors[code] ?? c.errors.server);
     } finally {
+      human.reset();
       setBusy(false);
     }
   };
@@ -376,6 +380,7 @@ export function Checkout() {
                     </label>
                   ))}
                 </div>
+                {LIVE && <div ref={human.ref} />}
                 <div className={s.actions}>
                   <button type="button" className="btn btn-outline" onClick={() => go(0)}>← {c.back}</button>
                   <button type="submit" className="btn btn-red" disabled={busy} aria-busy={busy}>{busy ? c.reserving : `${c.next} →`}</button>

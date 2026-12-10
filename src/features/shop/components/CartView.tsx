@@ -17,6 +17,7 @@ import { skuInfo } from "@/features/shop/data/merch";
 import { DEPARTMENTS, productBySku } from "@/features/shop/data/shop";
 import { fmtMoney, href, tx } from "@/shared/lib/format";
 import { createShopOrder, sellable } from "../lib/api";
+import { useTurnstile } from "@/features/checkout/lib/turnstile";
 import { demoShopOrder } from "../lib/demo";
 import { CART_MAX_QTY, cart, useCart } from "../lib/cart";
 import { SHOP_COPY } from "../copy/shop";
@@ -35,6 +36,7 @@ type Order = ServerOrder & { shipping_cop?: number };
 export function CartView() {
   const { lang } = useI18n();
   const c = SHOP_COPY[lang];
+  const human = useTurnstile(lang);
   const reduce = useReducedMotion();
   const params = useSearchParams();
   const lines = useCart();
@@ -149,6 +151,7 @@ export function CartView() {
         shipping: method.needs_address ? { ...ship, method: method.code } : { method: method.code },
         replace: order?.id,
         utm: readUtm(params),
+        turnstile: CHECKOUT_LIVE ? await human.token() : undefined,
       };
       const o = CHECKOUT_LIVE ? await createShopOrder(req) : demoShopOrder(req);
       setOrder(o);
@@ -163,6 +166,7 @@ export function CartView() {
       }
       setApiError(c.errors[code] ?? c.errors.server);
     } finally {
+      human.reset();
       setBusy(false);
     }
   };
@@ -306,6 +310,8 @@ export function CartView() {
                 ))}
               </div>
 
+              {/* Turnstile: vacío salvo que Cloudflare pida un desafío */}
+              <div ref={human.ref} />
               <div className={co.actions}>
                 <Link href={href(lang, "tienda")} className="btn btn-outline">← {c.keepShopping}</Link>
                 <button type="submit" className="btn btn-red" disabled={busy || !lines.length || !method || rows.some((r) => r.over)} aria-busy={busy}>

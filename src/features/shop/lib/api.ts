@@ -1,5 +1,5 @@
 /** Cliente de la API de la tienda (worker/index.ts → shop_catalog / shop_create_order). */
-import { call, type ServerOrder } from "@/features/checkout/lib/api";
+import { call, postOnce, type ServerOrder } from "@/features/checkout/lib/api";
 import type { L10n } from "@/shared/types";
 
 export interface CatalogVariant {
@@ -25,12 +25,13 @@ export interface ShopOrderRequest {
   shipping: { method: string; address?: string; details?: string; city?: string; department?: string };
   replace?: string;
   utm?: Record<string, string>;
+  turnstile?: string;
 }
 
 export const fetchCatalog = () => call<Catalog>("/api/shop/catalog", { cache: "no-store" });
 
 export const createShopOrder = (body: ShopOrderRequest) =>
-  call<ServerOrder & { shipping_cop: number; shipping_method: string }>("/api/shop/orders", { method: "POST", body: JSON.stringify(body) });
+  postOnce<ServerOrder & { shipping_cop: number; shipping_method: string }>("/api/shop/orders", body);
 
 /** Unidades que todavía se pueden pedir de una talla (stock y cupo de preventa) */
 export function sellable(catalog: Catalog | null, sku: string): number | null {

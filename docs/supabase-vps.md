@@ -447,4 +447,4 @@ Migraciones nuevas: `npm run db:bundle -- --desde NNNN`, copiar con `scp` y apli
       pruebas.onetrueinc.com) **no** usa esta base; tendrá un Supabase de pruebas aparte
       (p. ej. proyecto gratis en Supabase Cloud; este VPS de 8 GB no aguanta dos stacks).
 - [ ] Cambiar la contraseña de root (se compartió en un chat).
-- [x] Alertas por Telegram activas (2026-12-10). Pendiente: rotar el token (`/revoke` en @BotFather) y cargarlo con `scripts/configurar-alertas.sh`.
+- [x] Alertas por Telegram activas (2026-12-10). Token rotado (2026-12-10) con `scripts/configurar-alertas.sh` y copiado al Worker sin mostrarlo.

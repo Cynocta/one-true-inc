@@ -75,6 +75,7 @@ Cada mensaje dice: **qué pasó, pedido o referencia, ambiente (sandbox/producci
 | `api.exception` | 🟠 | Excepción no controlada en el Worker |
 | `client.js_error` | 🟠 (🔴 si se repite) | Error de JavaScript en tienda o checkout |
 | `cron.missed` | 🟠 | Uptime Kuma: no llegó el latido |
+| `cron.failed` (cola) | 🔴 | Avisos de Wompi guardados en la cola D1 que la base sigue rechazando, o más de 30 min sin aplicarse: revisar la base; se aplican solos al volver |
 | `site.down` | 🔴 | Uptime Kuma: `/api/health` no responde |
 | `daily.summary` | 🔵 | Cron diario |
 

@@ -267,15 +267,19 @@ el repo.
    funciones.
 9. **Pedidos**: conteos por estado comparados con el último reporte diario (§9); pedidos
    pendientes vencidos → `checkout_expire_orders()`.
-10. **Pagos**: conciliar con Wompi. El cron del Worker pregunta por cada referencia pendiente;
+10. **Avisos de Wompi en la cola (D1)**: los que llegaron después del punto restaurado ya figuran
+    como aplicados en una base que se perdió. Marcarlos para reaplicar y el cron los aplica
+    (`confirm_payment` es idempotente, repetir no duplica):
+    `npx wrangler d1 execute <base outbox> --remote --command "update wompi_events set applied_at = null where received_at >= '<fecha del punto restaurado>'"`
+11. **Pagos**: conciliar con Wompi. El cron del Worker pregunta por cada referencia pendiente;
     para los pedidos creados en la ventana perdida (≤ RPO), cruzar a mano la lista de
     transacciones del panel de Wompi de ese intervalo.
-11. **Inventario y reservas**: stock por variante y cupos por zona contra los pedidos pagados;
+12. **Inventario y reservas**: stock por variante y cupos por zona contra los pedidos pagados;
     las reservas vencidas se liberan solas (`expires_at`).
-12. **Eventos y boletas**: conteo de boletas por evento = pedidos pagados × cantidad; escaneos.
-13. **Auth y API**: `docs/supabase-vps.md`, sección Pruebas (Auth, REST, Realtime y Storage
+13. **Eventos y boletas**: conteo de boletas por evento = pedidos pagados × cantidad; escaneos.
+14. **Auth y API**: `docs/supabase-vps.md`, sección Pruebas (Auth, REST, Realtime y Storage
     vía Kong y por HTTPS); el Worker de producción responde en `/api/health`.
-14. **Tráfico**: cambiar el registro A de `api.onetrueinc.com` en Cloudflare (TTL ~5 min),
+15. **Tráfico**: cambiar el registro A de `api.onetrueinc.com` en Cloudflare (TTL ~5 min),
     esperar el certificado de Caddy, quitar el modo mantenimiento y vigilar el monitor una hora.
 
 **RPO ≤ 6 min** (5 de `archive_timeout` + 1 del timer); **24 h** si solo quedara el

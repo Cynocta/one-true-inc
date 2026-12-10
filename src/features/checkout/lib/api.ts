@@ -43,6 +43,7 @@ export interface OrderRequest {
   buyer: { name: string; email: string; phone: string; docType: string; doc: string; consent: boolean; terms: boolean; news: boolean };
   replace?: string;
   utm?: Record<string, string>;
+  turnstile?: string;
 }
 
 /** Código de error de la API: unit_taken, sold_out, event_closed, rate, buyer, consent, max, config, server, network… */
@@ -66,8 +67,24 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const fetchAvailability = (event: string) =>
   call<Availability>(`/api/availability?evento=${encodeURIComponent(event)}`, { cache: "no-store" });
 
-export const createOrder = (body: OrderRequest) =>
-  call<ServerOrder>("/api/orders", { method: "POST", body: JSON.stringify(body) });
+/**
+ * Crea un pedido con llave de idempotencia (Idempotency-Key). Si la red se corta o el servidor
+ * falla, reintenta UNA vez con la MISMA llave: si el primer intento sí llegó, el servidor
+ * devuelve ese pedido en vez de crear otro y reservar dos veces (migración 0013).
+ */
+export async function postOnce<T>(path: string, body: unknown): Promise<T> {
+  const init: RequestInit = { method: "POST", body: JSON.stringify(body), headers: { "idempotency-key": crypto.randomUUID() } };
+  try {
+    return await call<T>(path, init);
+  } catch (e) {
+    const retry = e instanceof ApiError && (e.code === "network" || e.status === 500 || e.status === 502 || e.status === 504);
+    if (!retry) throw e;
+    await new Promise((r) => setTimeout(r, 1200));
+    return call<T>(path, init);
+  }
+}
+
+export const createOrder = (body: OrderRequest) => postOnce<ServerOrder>("/api/orders", body);
 
 /** Estado de la orden. Con `tx`, el Worker verifica esa transacción con Wompi antes de responder. */
 export const fetchOrder = (id: string, tx?: string | null) =>

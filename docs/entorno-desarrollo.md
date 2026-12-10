@@ -99,6 +99,18 @@ npx wrangler secret put ALERT_TELEGRAM_CHAT
 npx wrangler secret put ADMIN_SESSION_SECRET
 ```
 
+Turnstile (anti-bots al crear pedidos; opcional, apagado si falta): crear el widget en el panel de
+Cloudflare (Turnstile → Add widget, dominio `pruebas.onetrueinc.com`, modo *Managed*), cargar la
+llave secreta y compilar el front con la llave del sitio (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`).
+
+```bash
+npx wrangler secret put TURNSTILE_SECRET_KEY
+```
+
+Bindings en `wrangler.jsonc` (sin secretos): `OUTBOX` (D1 `onetrue-outbox-pruebas`, cola de webhooks de
+Wompi, tabla en `worker/outbox.sql`) y `ORDER_LIMITER` (límite por IP). Para una base D1 nueva:
+`npx wrangler d1 execute <base> --remote --file worker/outbox.sql`.
+
 Para `ADMIN_SESSION_SECRET` genera el valor así y pégalo cuando lo pida:
 
 ```bash
