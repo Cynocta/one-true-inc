@@ -1,0 +1,6 @@
+# Scripts y config que se copian al VPS (Linux): siempre LF, aunque core.autocrlf=true.
+*.sh text eol=lf
+infra/** text eol=lf
+supabase/migrations/*.sql text eol=lf
+# Los .ps1 se corren en Windows.
+*.ps1 text eol=crlf
