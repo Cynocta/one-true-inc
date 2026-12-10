@@ -1,0 +1,2 @@
+# Backup diario de Supabase a las 08:30 UTC (03:30 hora Colombia)
+30 8 * * * root /opt/supabase/scripts/backup.sh >> /var/log/supabase-backup.log 2>&1

@@ -1,0 +1,8 @@
+/var/log/supabase-wal.log {
+  su root syslog
+  weekly
+  rotate 8
+  compress
+  missingok
+  notifempty
+}

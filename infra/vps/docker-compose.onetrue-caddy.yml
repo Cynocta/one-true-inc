@@ -1,0 +1,16 @@
+# OneTrue: activar DESPUÉS de que api.onetrueinc.com apunte al VPS. Orden en COMPOSE_FILE:
+#   ...:docker-compose.caddy.yml:docker-compose.onetrue.yml:docker-compose.onetrue-caddy.yml
+# - Caddy usa nuestro Caddyfile (solo API, sin Studio).
+# - docker-compose.onetrue.yml vuelve a publicar Kong en 127.0.0.1:8000 para el túnel de Studio.
+services:
+  api-gw:
+    environment:
+      KONG_PORT_MAPS: "443:8000,443:8443"
+  caddy:
+    depends_on: !override
+      api-gw:
+        condition: service_healthy
+    volumes: !override
+      - ./volumes/proxy/caddy-onetrue:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config

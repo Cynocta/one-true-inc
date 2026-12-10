@@ -1,0 +1,10 @@
+# Backup continuo con WAL a B2 (scripts en /opt/supabase/scripts/wal, config /etc/onetrue/backup-wal.env)
+SHELL=/bin/bash
+# Sube los segmentos de WAL terminados, cada minuto
+* * * * * root /opt/supabase/scripts/wal/wal-subir.sh >> /var/log/supabase-wal.log 2>&1
+# Base física semanal: domingo 09:00 UTC (04:00 Colombia)
+0 9 * * 0 root /opt/supabase/scripts/wal/base-subir.sh >> /var/log/supabase-wal.log 2>&1
+# Continuidad del WAL + cryptcheck y retención: diario 09:15 UTC
+15 9 * * * root /opt/supabase/scripts/wal/verificar.sh --cryptcheck >> /var/log/supabase-wal.log 2>&1 && /opt/supabase/scripts/wal/retener.sh >> /var/log/supabase-wal.log 2>&1
+# Restauración de prueba real desde B2: domingo 10:00 UTC (después de la base)
+0 10 * * 0 root /opt/supabase/scripts/wal/probar-restauracion.sh >> /var/log/supabase-wal.log 2>&1

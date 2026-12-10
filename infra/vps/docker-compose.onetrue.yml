@@ -1,0 +1,36 @@
+# OneTrue: ajustes locales sobre el compose oficial.
+# Docker publica puertos saltándose ufw, así que todo queda en 127.0.0.1.
+# Acceso externo solo por Caddy (443) o túnel SSH.
+# Memoria (2026-12-10, docs/plan-contingencia.md §2.2): topes a los servicios secundarios y
+# oom_score_adj para que, si falta RAM, el kernel mate primero a esos y nunca a Postgres.
+services:
+  db:
+    # Memoria compartida para consultas en paralelo (Docker trae 64 MB).
+    shm_size: 1gb
+    oom_score_adj: -900
+    volumes:
+      # Segmentos de WAL terminados (archive_command); wal-subir.sh los sube a B2.
+      - ./volumes/db/wal-archive:/var/lib/postgresql/wal-archive
+  api-gw:
+    ports: !override
+      - 127.0.0.1:8000:8000/tcp
+    oom_score_adj: -500
+  rest:
+    oom_score_adj: -500
+  auth:
+    oom_score_adj: -500
+  supavisor:
+    ports: !override
+      - 127.0.0.1:5432:5432
+      - 127.0.0.1:6543:6543
+    mem_limit: 512m
+  studio:
+    mem_limit: 512m
+  meta:
+    mem_limit: 384m
+  realtime:
+    mem_limit: 512m
+  imgproxy:
+    mem_limit: 256m
+  storage:
+    mem_limit: 512m

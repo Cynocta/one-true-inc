@@ -1,0 +1,9 @@
+/var/log/supabase-backup.log {
+  su root syslog
+  weekly
+  rotate 8
+  compress
+  missingok
+  notifempty
+  create 600 root root
+}
