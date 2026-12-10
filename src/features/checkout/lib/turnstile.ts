@@ -8,7 +8,7 @@
  * El reintento automático de la misma compra reusa el token (el Worker manda la llave de
  * idempotencia a Cloudflare), así que no hace falta resetear entre reintentos.
  */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -35,16 +35,19 @@ function loadScript(): Promise<void> {
 
 export const TURNSTILE_ON = SITE_KEY !== "";
 
-/** ref: contenedor donde Turnstile dibuja el desafío si lo necesita. token(): espera hasta 8 s. */
+/**
+ * ref: contenedor donde Turnstile dibuja el desafío si lo necesita. token(): espera hasta 8 s.
+ * ref es un callback ref: el contenedor puede aparecer después del primer render (el carrito se lee
+ * de localStorage tras montar) y el widget se monta en ese momento, no solo al montar el componente.
+ */
 export function useTurnstile(lang: string) {
-  const ref = useRef<HTMLDivElement>(null);
+  const [el, ref] = useState<HTMLDivElement | null>(null);
   const id = useRef<string | null>(null);
   const waiters = useRef<((t: string | undefined) => void)[]>([]);
 
   useEffect(() => {
-    if (!TURNSTILE_ON || !ref.current) return;
+    if (!TURNSTILE_ON || !el) return;
     let alive = true;
-    const el = ref.current;
     loadScript().then(() => {
       if (!alive || !window.turnstile) return;
       id.current = window.turnstile.render(el, {
@@ -57,7 +60,7 @@ export function useTurnstile(lang: string) {
       });
     }).catch(() => { /* sin Turnstile el servidor decide (si está activo, responde "turnstile") */ });
     return () => { alive = false; if (id.current) window.turnstile?.remove(id.current); id.current = null; };
-  }, [lang]);
+  }, [lang, el]);
 
   const token = useCallback(async (): Promise<string | undefined> => {
     if (!TURNSTILE_ON) return undefined;
