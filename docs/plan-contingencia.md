@@ -516,17 +516,17 @@ Propuesta:
 Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`, scripts).
 
 ### C. Entorno aislado (código + pruebas)
-1. Emisión de boletas en `confirm_payment` + QR firmado (migración 0012).
+1. Emisión de boletas en `confirm_payment` + QR firmado (migración nueva; la 0012 ya es la de timeouts).
 2. Escáner PWA offline (`/admin/puerta`, IndexedDB, `POST /api/door/scans`).
 3. Caché del Worker, Turnstile, idempotency key, outbox de webhooks.
 4. Pruebas de carga A–G sobre una copia.
 5. Simulacro completo de DR en un VPS desechable.
 
 ### D. Requiere tu autorización por tocar producción
-1. Reinicio de `db` para WAL-G (B1).
+1. ~~Reinicio de `db` para WAL-G (B1)~~ hecho con WAL nativo + rclone (2026-12-10).
 2. Cualquier cambio de DNS (simulacro de DR con corte real).
 3. Ampliación del plan del VPS (costo).
-4. Activar R2 con tarjeta (cobro posible si se supera la cuota).
+4. ~~Activar R2 con tarjeta~~ descartado: B2 sin tarjeta, con tope de gasto en 0.
 
 ---
 
@@ -535,8 +535,8 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
 - **Un solo servidor**: con DR probado, una caída cuesta hasta ~2 h de ventas, no datos.
 - **Duplicados sin red** entre celulares de la misma zona sin conexión entre sí.
 - **Reembolsos después de descargar la lista** no se ven offline.
-- **Cobros de R2** si algo crece sin control (no hay tope de gasto): depende de las alertas.
-- **Hostinger** puede suspender la cuenta (pago, abuso): por eso las copias van en Cloudflare.
+- **Cuota de B2** (10 GB gratis, sin tarjeta): si se llena, se detienen los backups externos (no cobra); depende de las alertas al 50/75/90 %.
+- **Hostinger** puede suspender la cuenta (pago, abuso): por eso las copias van en Backblaze B2.
 - **Latencia a Boston**: suma ~300 ms a cada compra desde Colombia.
 - **Las claves de cifrado** de los backups: si se pierden, los backups externos no se pueden
   leer. Guardarlas en dos lugares.
