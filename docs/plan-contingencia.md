@@ -591,8 +591,8 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
          una espera mal medida, ya corregida); **RPO real ~10 min** respecto al fin del simulacro.
    - [ ] Repetirlo con las contraseñas de cifrado y la llave maestra de B2 desde **la copia
          guardada** (esta vez se tomaron del VPS: no prueba que la copia sirva).
-   - [ ] Secreto testigo en el Vault de producción para comprobar `pgsodium_root.key` (necesita
-         autorización: escribe en producción).
+   - [x] Secreto testigo `dr_canario` (sin valor real) creado en el Vault de producción
+         (2026-12-10) y subido a B2: el próximo simulacro comprueba `pgsodium_root.key`.
    - [ ] Con corte real de DNS y compra de prueba (punto D2).
 
 ### D. Requiere tu autorización por tocar producción
