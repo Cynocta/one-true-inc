@@ -393,6 +393,35 @@ las transacciones (`pg_stat_statements`).
 Criterios de aceptación: 0 sobreventas, 0 pagos duplicados, 0 boletas duplicadas, p95 de
 compra < 1 s con 1.000 compradores en 2 min y errores < 1 %.
 
+**Resultado de la primera corrida (2026-12-10)** — kit en `infra/carga/` (`correr.sh`). Copia
+desechable en el VPS: misma imagen y misma configuración de Postgres que producción, esquema
+completo con migraciones 0001–0013, datos inventados, sin red. Commits reales y reservas que se
+acumulan (no se deshacen). Mide la capa de base: falta sumar la red (~340 ms) y Worker/Kong/PostgREST.
+
+| Escenario | Pedidos | Por segundo | p50 | p95 | p99 | Errores |
+|---|---|---|---|---|---|---|
+| B1: 1.000 compradores, misma talla, 10 conexiones (= pool de PostgREST) | 1.000 | 190 | 47 ms | 102 ms | 114 ms | 0 |
+| B2: 2.000 más con 1.000→3.000 reservas vivas | 2.000 | 111 | 21 ms | 313 ms | 338 ms | 0 |
+| B3: 1.000 más con **20** conexiones y 3.000→4.000 reservas | 1.000 | 40 | 51 ms | **2,0 s** | 2,0 s | 0 |
+| C: 1.000 intentos sobre 300 unidades | 1.000 | 101 | 240 ms | 417 ms | 469 ms | 700 `out_of_stock` (esperado) |
+| D: 2.000 avisos de Wompi repetidos y desordenados | 2.000 | 2.070 | 0,6 ms | 29 ms | 52 ms | 0 |
+
+Invariantes: **0 sobreventas** (300 pedidos para 300 unidades), **0 pagos duplicados** (300 pagos
+para 300 transacciones, con repetidos y PENDING después de APPROVED), stock final exacto (0), 0
+pedidos a revisión, 0 stock negativo, una llave de idempotencia por pedido. Producción no se vio
+afectada: 13 sondeos a la API durante la prueba, todos 200, máximo 39 ms.
+
+Lectura:
+- Con el volumen esperado (1.000 compradores en 2 min ≈ 8/s) sobra margen: la base atiende
+  40–190 pedidos/s **de una misma talla**. Criterio de p95 < 1 s: cumplido salvo en B3.
+- **El pool de 10 conexiones ayuda**: con 20 (B3) el p95 sube a 2 s por la fila sobre el
+  bloqueo. No subir el pool de PostgREST.
+- **Las reservas vivas frenan**: cada pedido suma las reservas pendientes de la talla mientras
+  tiene el bloqueo (`variant_reserved`). De 190/s sin reservas a 111/s con 3.000 y 40/s con 4.000
+  (más 20 conexiones). Mejora propuesta: contador `reserved` por variante (C4b).
+- Escenarios A (5.000 visitantes leyendo) y G (sostenida) quedan para cuando haya un Supabase
+  de pruebas con Kong y PostgREST; E y F, cuando existan boletas y escáner.
+
 ### 4.3 Monitoreo independiente del VPS (USD 0)
 
 - **Worker de producción como vigía**: su cron (ya corre cada 5 min) consulta
@@ -423,7 +452,7 @@ Umbrales ajustados a lo medido:
 | Caché de lecturas | **No existe en Cloudflare** | `caches.default` en el Worker para catálogo y disponibilidad (5 s por PoP): miles de visitantes → unas pocas consultas por segundo |
 | Rate limiting | Solo en la base: pedidos por IP en 10 min (`rate`) | Ojo: en Colombia muchos celulares comparten IP (CGNAT); revisar el umbral. Sumar **Turnstile** (gratis) en el checkout para frenar bots, y la regla de rate limiting gratuita de Cloudflare sobre `/api/*/orders` |
 | Concurrencia | Pool de PostgREST = 10 hace de "semáforo" | Mantener; `lock_timeout` para no quedar colgado |
-| Reservas atómicas | Sí: `for update` sobre la variante y el cupo [medido] | Contador de reservados por variante o zona en vez de `sum()` sobre pendientes, si la prueba B lo muestra lento |
+| Reservas atómicas | Sí: `for update` sobre la variante y el cupo [medido] | Contador de reservados por variante o zona en vez de `sum()` sobre pendientes: **la prueba B lo muestra** (190 → 111 → 40 pedidos/s al acumular reservas) |
 | Idempotencia de pedidos | Parcial (`p_replace` cancela el anterior del mismo navegador) | Cabecera `Idempotency-Key` guardada única en `orders` |
 | Tareas secundarias | El cron corre vencimientos, conciliación, correos y limpieza cada 5 min | "Modo venta": aplazar correos no críticos y exportes del panel |
 | Reintentos | El Worker no reintenta contra Supabase | Un reintento con espera solo en lecturas; nunca en crear pedido sin la idempotency key |
@@ -530,8 +559,12 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
    - [x] Cola de webhooks en **D1** (no R2: exige tarjeta). El webhook guarda el evento firmado antes
          de tocar la base; si la base no responde, contesta 200 y el cron lo aplica al volver.
          Probado: evento con la base caída → `replayed` en el siguiente cron.
-   - [ ] Aplicar 0013 en la base del VPS (aditiva) antes de desplegar el front nuevo en producción.
-4. Pruebas de carga A–G sobre una copia.
+   - [x] 0013 aplicada en la base del VPS (2026-12-10, con backup previo).
+   - [x] Turnstile: widget `onetrue-pruebas` (solo `pruebas.onetrueinc.com`, modo Managed),
+         secreta en el Worker y llave del sitio en el build de pruebas (`.github/workflows/deploy.yml`).
+4. Pruebas de carga A–G sobre una copia. **B, C y D hechas (2026-12-10)**, resultados en §4.2.
+   - [ ] C4b: contador `reserved` por variante y zona en vez de sumar pendientes (B2/B3).
+   - [ ] A y G: con un Supabase de pruebas completo (Kong + PostgREST), k6 desde fuera.
 5. Simulacro completo de DR en un VPS desechable.
 
 ### D. Requiere tu autorización por tocar producción

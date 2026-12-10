@@ -57,6 +57,9 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://pruebas.onetrueinc.com
+          # Turnstile (anti-bots al crear pedidos). La llave del sitio es pública; la secreta es
+          # TURNSTILE_SECRET_KEY en el Worker. Widget "onetrue-pruebas" (solo pruebas.onetrueinc.com).
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGpmlqKnh_RtnxaB
       # Que ningún buscador indexe el entorno de pruebas
       - name: noindex en el entorno de pruebas
         run: |

@@ -1,0 +1,3 @@
+\set n random(1, :nrefs)
+\set r random(1, 10)
+select carga_confirmar(:n, case when :r = 9 then 'PENDING' else 'APPROVED' end);
