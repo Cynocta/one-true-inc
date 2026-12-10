@@ -179,7 +179,7 @@ async function rateLimit(req: Request, env: Env): Promise<Response | null> {
  */
 async function turnstileOk(env: Env, token: string, ip: string | null, idem: string | null): Promise<boolean> {
   if (!env.TURNSTILE_SECRET_KEY) return true;
-  if (!token || token.length > 2048) return false;
+  if (!token || token.length > 2048) { console.warn("turnstile: el navegador no envió token"); return false; }
   const form = new FormData();
   form.append("secret", env.TURNSTILE_SECRET_KEY);
   form.append("response", token);
@@ -187,7 +187,9 @@ async function turnstileOk(env: Env, token: string, ip: string | null, idem: str
   if (idem) form.append("idempotency_key", idem);
   try {
     const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form, signal: AbortSignal.timeout(5000) });
-    const d = (await r.json()) as { success?: boolean; "error-codes"?: string[] };
+    const d = (await r.json()) as { success?: boolean; "error-codes"?: string[]; hostname?: string; action?: string };
+    // Sin token ni secreto en el log: solo por qué falló (llave, dominio, token vencido o repetido)
+    if (d.success !== true) console.warn(`turnstile rechazado: ${(d["error-codes"] ?? []).join(",") || "sin código"} host=${d.hostname ?? "?"} action=${d.action ?? "?"}`);
     return d.success === true;
   } catch (e) {
     // Turnstile caído: no se bloquean las ventas por eso (los otros límites siguen activos)
