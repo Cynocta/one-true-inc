@@ -13,7 +13,8 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "SUPABASE_URL": "https://rtaflovadzoanspemxbh.supabase.co"
+    // Producción: Supabase self-hosted en el VPS (docs/supabase-vps.md en develop).
+    "SUPABASE_URL": "https://api.onetrueinc.com"
   },
   // Secreto obligatorio: npx wrangler secret put SUPABASE_SECRET_KEY
   "observability": { "enabled": true },
