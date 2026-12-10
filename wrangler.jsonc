@@ -20,7 +20,7 @@
     "SUPABASE_URL": "https://rtaflovadzoanspemxbh.supabase.co",
     // Wompi sandbox. La llave pública (pub_test_…) se agrega aquí cuando la tengamos; vacía = pagos apagados.
     "WOMPI_API_URL": "https://sandbox.wompi.co/v1",
-    "WOMPI_PUBLIC_KEY": "",
+    "WOMPI_PUBLIC_KEY": "pub_test_WryonYN1aF4GJIgtyUCTE8DFpCd6fYud",
     // Llave publicable de Supabase (sb_publishable_… o la anon del VPS): la usa el login del panel.
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_OIDRw7tzCsJ7Pb1GJmTX5Q_s17ouz4F",
     // Nombre del ambiente en las alertas de Telegram (docs/monitoreo.md)
