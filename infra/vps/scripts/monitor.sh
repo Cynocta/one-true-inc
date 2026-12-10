@@ -56,6 +56,10 @@ ultlog=$(tac /var/log/supabase-backup.log 2>/dev/null | awk '{print} / pg_dump$/
 grep -q "AVISO: sin copia externa" <<<"$ultlog" && problemas+=("backups sin copia externa")
 grep -qE "ERROR|Failed|failed" <<<"$ultlog" && problemas+=("el último backup registró errores (ver /var/log/supabase-backup.log)")
 
+# Contadores de reservas (migración 0014): deben cuadrar con la cuenta real
+desc=$(q "select count(*) from public.ops_counters_check()" 2>/dev/null || true)
+[ -n "$desc" ] && [ "$desc" != "0" ] && problemas+=("$desc contadores de reservas no cuadran (select * from ops_counters_check())")
+
 # Backup continuo con WAL (scripts/wal, estado en /var/lib/backup-wal/estado)
 EW=/var/lib/backup-wal/estado
 WALDIR=/opt/supabase/volumes/db/wal-archive

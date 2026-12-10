@@ -56,3 +56,11 @@ begin
   insert into carga_res (esc, code, ms) values (p_esc, c, extract(epoch from clock_timestamp() - t0) * 1000);
   return c;
 end $$;
+
+-- Tiempo de shop_catalog (lo que ve cada visitante de la tienda)
+create or replace function carga_catalogo_ms() returns numeric language plpgsql as $$
+declare t0 timestamptz := clock_timestamp(); x jsonb;
+begin
+  x := public.shop_catalog();
+  return round(extract(epoch from clock_timestamp() - t0)::numeric * 1000, 2);
+end $$;

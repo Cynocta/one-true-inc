@@ -419,6 +419,21 @@ Lectura:
 - **Las reservas vivas frenan**: cada pedido suma las reservas pendientes de la talla mientras
   tiene el bloqueo (`variant_reserved`). De 190/s sin reservas a 111/s con 3.000 y 40/s con 4.000
   (más 20 conexiones). Mejora propuesta: contador `reserved` por variante (C4b).
+- **C4b hecho (migración 0014, misma prueba repetida):** contadores `reserved_live` por talla y
+  `preorder_committed` por producto, mantenidos por triggers; la cuenta exacta solo cerca del
+  agotamiento. El contador nunca queda por debajo de lo real, así que no puede sobrevender.
+
+  | Escenario | Antes | Con 0014 |
+  |---|---|---|
+  | B1: 1.000, 10 conexiones | 190/s · p95 102 ms | **879/s · p95 19 ms** |
+  | B2: 2.000 con 1.000→3.000 reservas | 111/s · p95 313 ms | **868/s · p95 22 ms** |
+  | B3: 1.000 con 20 conexiones | 40/s · p95 2,0 s | **743/s · p95 65 ms** |
+  | C: 1.000 sobre 300 unidades | 101/s · p95 417 ms | **722/s · p95 56 ms** |
+  | P: 1.000 sobre preventa de 200 (nuevo) | — | 1.241/s · p95 46 ms, 200 exactos |
+  | `shop_catalog` con 4.500 reservas vivas | — | 5 ms |
+
+  Invariantes: 0 sobreventas (stock y preventa), 0 pagos duplicados, contadores = cuenta real
+  (`ops_counters_check()` vacío) tras pagos, vencimientos por el cron, reembolsos y reemplazos.
 - Escenarios A (5.000 visitantes leyendo) y G (sostenida) quedan para cuando haya un Supabase
   de pruebas con Kong y PostgREST; E y F, cuando existan boletas y escáner.
 
@@ -563,7 +578,10 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
    - [x] Turnstile: widget `onetrue-pruebas` (solo `pruebas.onetrueinc.com`, modo Managed),
          secreta en el Worker y llave del sitio en el build de pruebas (`.github/workflows/deploy.yml`).
 4. Pruebas de carga A–G sobre una copia. **B, C y D hechas (2026-12-10)**, resultados en §4.2.
-   - [ ] C4b: contador `reserved` por variante y zona en vez de sumar pendientes (B2/B3).
+   - [x] C4b: contadores por talla y preventa (migración 0014), probado con carga. Zonas de
+         boletería: con la emisión de boletas (C1).
+   - [x] 0014 aplicada en el VPS (2026-12-10, con backup previo): catálogo idéntico antes y
+         después, contadores cuadrados; `monitor.sh` avisa si alguno se descuadra.
    - [ ] A y G: con un Supabase de pruebas completo (Kong + PostgREST), k6 desde fuera.
 5. Simulacro completo de DR en un VPS desechable.
 
