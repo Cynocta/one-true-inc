@@ -583,7 +583,22 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
          boletería: con la emisión de boletas (C1).
    - [x] 0014 aplicada en el VPS (2026-12-10, con backup previo): catálogo idéntico antes y
          después, contadores cuadrados; `monitor.sh` avisa si alguno se descuadra.
-   - [ ] A y G: con un Supabase de pruebas completo (Kong + PostgREST), k6 desde fuera.
+   - [x] A y G (2026-12-12) con k6 desde un PC contra pruebas.onetrueinc.com (Worker + Supabase
+         Cloud gratis), `infra/carga/k6/`. Presupuesto ~35.000 solicitudes: el tope gratis de
+         100.000/día es de **toda la cuenta de Cloudflare**, compartida con otros Workers.
+         - **A**: 5.000 visitantes leyendo el catálogo cada 5–10 s, ~430 solicitudes/s. Worker:
+           0 errores, CPU p50 0,6 ms / p99 2,2 ms, >97 % servido desde la caché (339 consultas a
+           Supabase por ~12.900 solicitudes). El 2 % de fallos y el p95 de 938 ms fueron del PC
+           (5.000 conexiones nuevas a la vez por Docker: `connection refused` sin llegar a
+           Cloudflare): el Worker aguanta más de lo que un solo equipo puede generar.
+         - **G**: 30 min (en tramos: el PC se suspendió 15 min) a 8 catálogos/s + salud cada 5 s.
+           Catálogo p95 204–268 ms, base p95 316–377 ms, sin deriva. Errores reales: 2 en 15.000,
+           un tropiezo de Supabase Cloud a las 20:22 UTC (>4 s) que disparó `api.supabase_down` a
+           Telegram, como debe.
+         - Ojo al leer Cloudflare: los **504 y 204 sin user agent** en `/api/shop/catalog` son la
+           Cache API del Worker (504 = no estaba en caché, 204 = guardado), no errores.
+         - Pedidos fuera de A/G: Turnstile y el límite por IP los bloquean desde un solo equipo
+           (correcto); su capacidad está medida en la base (B/C/P).
 5. Simulacro completo de DR. **Hecho en el PC (2026-12-10), `infra/dr/simulacro.sh`.**
    - [x] Sin tocar el VPS: B2 → sha256 → Supabase v0.8.6 con la config de producción → base física
          + 45 WAL (PITR al final, promovida) → Storage → 11 servicios sanos → Auth, REST con la
