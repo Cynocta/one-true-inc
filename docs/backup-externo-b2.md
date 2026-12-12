@@ -290,7 +290,8 @@ y las pruebas del 14 contra localhost, y borra todo al final. Primer ensayo (202
 parte es instalar y verificar.
 
 **No se recupera automáticamente**, y hay que conservarlo aparte:
-- Las **claves de cifrado** (gestor + copia física).
+- Las **claves de cifrado** (en dos sitios fuera del VPS: gestor + copia física). Mientras el VPS
+  exista se pueden volver a ver con `ssh -t onetrue /opt/supabase/scripts/mostrar-claves-cifrado.sh`.
 - El acceso a la cuenta B2 (correo, contraseña, **2FA**: guardar sus códigos de recuperación).
 - El acceso a Cloudflare (DNS, Worker y sus secretos: viven en Cloudflare, no en el VPS),
   Wompi (llaves) y Hostinger.
