@@ -103,12 +103,12 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - [x] Worker: `GET /api/shop/catalog` y `POST /api/shop/orders` (misma validación, límite por IP y cron que la boletería). Si una talla se agota, la respuesta dice cuál (`detail`).
 - [x] Front: `/tienda`, `/tienda/camiseta-2do-aniversario` y `/tienda/carrito` (contenido en `src/features/shop/data/merch.ts`; precio, tallas agotadas y "Quedan N" en vivo). Carrito en el navegador, ícono con contador en el menú, checkout con datos, envío y dirección, y reloj de reserva del servidor.
 - [x] Sin pedidos por WhatsApp (5 dic 2026): tienda, camiseta de `/historia` y boletas solo se pagan con Wompi. Se quitó el interruptor `NEXT_PUBLIC_SHOP`; el carrito siempre está en el menú.
-- [ ] Aplicar en Supabase después de 0002: `0003_tienda.sql` → `seed_tienda.sql`.
+- [x] Aplicado en pruebas (Supabase Cloud) y en producción (VPS), 2026-12-10.
 - [ ] Reemplazar los valores provisionales cuando One True defina envíos y preventa.
 
 **Pruebas que pasaron** (Postgres + PostgREST locales, `wrangler dev` y navegador): 8 compras simultáneas por las últimas 3 unidades → 3 pedidos; preventa de 30 se llena exacto y el siguiente pedido recibe `preorder_full` con la talla; stock por talla, envío gratis desde un monto, dirección incompleta, SKU inválido, máximos y consentimiento → error claro; reemplazo cancela el pedido anterior; en el carrito, si otra persona toma unidades antes de enviar, aparece el aviso, la línea muestra "Quedan N" y el botón se bloquea hasta ajustar; producto y carrito sin desborde a 375 px; con la tienda apagada el menú y `/historia` quedan igual.
 
-### Etapa 2. Widget en sandbox — HECHA en código (2026-11-27), falta probar con llaves reales
+### Etapa 2. Widget en sandbox — HECHA y probada con tarjeta en pruebas.onetrueinc.com (2026-12-10)
 
 - [x] `supabase/migrations/0004_pagos.sql`:
   - `checkout_start_payment`: una referencia nueva por intento (`OT-2026-123456-1`, `-2`…, máximo 10), guardada en `payment_refs`.
@@ -118,7 +118,8 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - [x] Worker `GET /api/orders/:id?tx=`: consulta la transacción **en la API de Wompi** (no le cree al navegador) y la aplica con `confirm_payment`, solo si la referencia es de esa orden. Esto ya marca pedidos pagados sin webhook; el webhook de la etapa 3 es el respaldo cuando el comprador cierra la página.
 - [x] Front: botón "Pagar" en el carrito que abre el Widget (`src/features/checkout/lib/wompi.ts`) con datos del comprador y dirección prellenados; página `/tienda/pedido` que pregunta cada 2,5 s hasta ver el resultado (aprobado / pendiente / rechazado / vencido). Tras un rechazo, "Intentar de nuevo" retoma el mismo pedido reservado.
 - [x] Llaves en el Worker para Supabase propio (VPS): si la llave es un JWT (`eyJ…`) se manda también como `Authorization: Bearer`.
-- [ ] **Probar con las llaves de sandbox reales** (tarjeta `4242…`, PSE, Nequi). Ver "Cómo activar" abajo.
+- [x] Llaves sandbox reales en pruebas (`scripts/wompi-pruebas.ps1`). Tarjeta `4242…` aprobada de punta a punta (pedido, webhook, correo), 2026-12-10.
+- [ ] Probar en sandbox: rechazo (`4111…`), PSE y Nequi (pendiente → aprobado/rechazado), webhook perdido → conciliación.
 
 **Pruebas que pasaron** (Postgres + PostgREST locales, `wrangler dev`, API de Wompi simulada y el Widget reemplazado por uno de prueba en el navegador): la firma coincide con un cálculo independiente; el Widget recibe monto, referencia, firma, expiración, comprador y dirección; PSE pendiente → la página muestra "confirmando" y pasa sola a "aprobado" cuando el banco aprueba, y vacía el carrito; rechazo → "Intentar de nuevo" vuelve al mismo pedido con nueva referencia; transacción de otra orden o inexistente → se ignora; pagar una orden ya pagada → 409; pedido desde otro sitio → 403.
 
@@ -137,7 +138,7 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
   5. `DECLINED` / `ERROR` → el pedido sigue reservado hasta que venza, para poder reintentar; al vencer se libera el stock (decidido en la etapa 2).
   6. Responder 200 rápido (Wompi reintenta si no recibe 200).
 - [x] Correo de confirmación al cliente y aviso de venta a One True con **Resend** (`worker/mail.ts`, plantillas en `emails/pedido.ts`), más "va en camino" al despachar. Un solo envío por pedido y tipo aunque el pago llegue por varios caminos; reintentos desde el cron. Probado con Resend simulado (15/15, más el modo pruebas).
-- [ ] Configurar en el panel de Wompi la URL de eventos de sandbox: `https://onetrue-develop.<cuenta>.workers.dev/api/wompi/webhook`, y cargar `npx wrangler secret put WOMPI_EVENTS_SECRET`.
+- [x] URL de eventos de sandbox en Wompi: `https://pruebas.onetrueinc.com/api/wompi/webhook`, y `WOMPI_EVENTS_SECRET` en `onetrue-develop` (2026-12-10). Primer aviso real recibido y aplicado.
 - [x] Alertas al equipo por Telegram (fallas, monto, cobro doble, pagos tardíos o pendientes): ver `docs/monitoreo.md`.
 
 ### Etapa 4. Casos raros y conciliación — conciliación y devoluciones HECHAS en código (2026-11-27)
@@ -149,22 +150,23 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - Probado con Wompi simulado: 23/23 y la llave mala.
 
 
-- [ ] Cron de conciliación: pedidos pendientes con más de X minutos se consultan en Wompi por referencia y se aplica el mismo `confirm_payment`.
-- [ ] PSE y Bancolombia pueden quedarse en `PENDING` varios minutos: la reserva no se libera mientras Wompi diga `PENDING`.
-- [ ] Pago aprobado que llega tarde (la reserva venció y la talla se agotó): el pedido queda marcado para revisión y se avisa al equipo para ofrecer otra talla o devolver el dinero.
-- [ ] Registro de errores y alerta cuando falla la firma o el monto no cuadra.
+- [x] Cron de conciliación (arriba). Falta verlo con un webhook perdido en sandbox.
+- [x] PSE y Bancolombia en `PENDING`: la reserva no se libera mientras Wompi diga `PENDING` (0004). Falta verlo en sandbox.
+- [x] Pago aprobado tarde: pagado pero en revisión, con alerta `payment.late`.
+- [x] Firma mala → 401 + alerta `webhook.bad_signature` (visto en pruebas); monto distinto → revisión + alerta.
 
 ### Etapa 5. Panel de administración y despacho (parte de la primera entrega)
 
-- [ ] Inicio de sesión del equipo de One True (`staff`, roles).
-- [ ] Pedidos: lista con filtros (pagado, por despachar, enviado), detalle con dirección, cambio de estado de despacho y número de guía (con aviso al cliente).
-- [ ] Inventario: stock por talla, preventa y alerta de pocas unidades.
+- [x] Inicio de sesión del equipo (`staff`, roles, TOTP obligatorio): `docs/panel-seguridad.md`. Owner de pruebas creado (2026-12-10).
+- [x] Pedidos: lista con filtros, detalle, despacho con guía y correo "va en camino". Falta probarlo en pruebas.
+- [x] Inventario: stock por talla y preventa. Falta probarlo en pruebas.
 - [ ] Reportes: ventas por día, producto y método de pago; conciliación contra el reporte de Wompi; exportar a Excel. Separado por `kind` para liquidar la participación de Cynocta.
-- [ ] Devoluciones: se hacen desde el panel de Wompi y se registran en el pedido (`refunded`).
+- [x] Devoluciones: se hacen en el panel de Wompi y se registran en el pedido (`refunded`) desde nuestro panel.
 
 ### Etapa 6. Producción controlada
 
-- [ ] Wompi aprobó el comercio. Llaves de producción en el Worker del dominio y URL de eventos de producción: `https://onetrueinc.com/api/wompi/webhook`.
+- [x] Wompi aprobó el comercio y hay llaves de producción (Diego, 2026-12-10).
+- [ ] Llaves de producción en el Worker del dominio (nunca en `onetrue-develop`) y URL de eventos de producción: `https://onetrueinc.com/api/wompi/webhook`.
 - [ ] Compra real de bajo valor con una tarjeta del equipo (producto oculto de prueba): verificar webhook, correo, panel y despacho; luego devolver el dinero. Repetir con PSE y Nequi.
 - [ ] Revisar que no queden llaves `test` en producción ni llaves `prod` en `develop`.
 - [ ] Abrir la tienda. Vigilar panel y registros las primeras 48 h.

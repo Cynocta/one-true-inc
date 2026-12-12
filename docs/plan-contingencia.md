@@ -589,8 +589,9 @@ Rollback: copias en `/root/antes-bloqueB/` (`.env`, override, `zz-onetrue.conf`,
          + 45 WAL (PITR al final, promovida) → Storage → 11 servicios sanos → Auth, REST con la
          llave del Worker, Storage, RLS y contadores por Kong. **RTO 8 min 19 s** (unos 6 min eran
          una espera mal medida, ya corregida); **RPO real ~10 min** respecto al fin del simulacro.
-   - [ ] Repetirlo con las contraseñas de cifrado y la llave maestra de B2 desde **la copia
-         guardada** (esta vez se tomaron del VPS: no prueba que la copia sirva).
+   - [x] Repetido el 2026-12-12 con la llave maestra nueva de B2 y las contraseñas de cifrado
+         desde **la copia guardada** (fuera de Vaultwarden): 7/7 pruebas, incluido el secreto
+         testigo del Vault (`pgsodium_root.key` correcta). **RTO 3 min 6 s, RPO 3 min 26 s.**
    - [x] Secreto testigo `dr_canario` (sin valor real) creado en el Vault de producción
          (2026-12-10) y subido a B2: el próximo simulacro comprueba `pgsodium_root.key`.
    - [ ] Con corte real de DNS y compra de prueba (punto D2).
