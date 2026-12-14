@@ -119,7 +119,11 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - [x] Front: botón "Pagar" en el carrito que abre el Widget (`src/features/checkout/lib/wompi.ts`) con datos del comprador y dirección prellenados; página `/tienda/pedido` que pregunta cada 2,5 s hasta ver el resultado (aprobado / pendiente / rechazado / vencido). Tras un rechazo, "Intentar de nuevo" retoma el mismo pedido reservado.
 - [x] Llaves en el Worker para Supabase propio (VPS): si la llave es un JWT (`eyJ…`) se manda también como `Authorization: Bearer`.
 - [x] Llaves sandbox reales en pruebas (`scripts/wompi-pruebas.ps1`). Tarjeta `4242…` aprobada de punta a punta (pedido, webhook, correo), 2026-12-10.
-- [ ] Probar en sandbox: rechazo (`4111…`), PSE y Nequi (pendiente → aprobado/rechazado), webhook perdido → conciliación.
+- [x] Pruebas en sandbox, en pruebas.onetrueinc.com (2026-12-14):
+  1. Rechazo (`4111…`): la página muestra rechazado y "Intentar de nuevo"; el aviso de Wompi se aplica. Al vencer, el pedido queda **Vencido** (visible en Pedidos → Todos desde la migración 0016).
+  2. Nequi (`3991111111`) y PSE (banco que aprueba): pendiente → pagado sin recargar.
+  3. Webhook perdido (URL de eventos desviada y pestaña cerrada): el cron de las 23:05 UTC lo concilió, pedido pagado y alerta `payment.reconciled`.
+  4. Panel: ingreso con TOTP, despacho con guía y correo "va en camino", devolución con stock de vuelta, inventario, exporte, alertas y correos.
 
 **Pruebas que pasaron** (Postgres + PostgREST locales, `wrangler dev`, API de Wompi simulada y el Widget reemplazado por uno de prueba en el navegador): la firma coincide con un cálculo independiente; el Widget recibe monto, referencia, firma, expiración, comprador y dirección; PSE pendiente → la página muestra "confirmando" y pasa sola a "aprobado" cuando el banco aprueba, y vacía el carrito; rechazo → "Intentar de nuevo" vuelve al mismo pedido con nueva referencia; transacción de otra orden o inexistente → se ignora; pagar una orden ya pagada → 409; pedido desde otro sitio → 403.
 
@@ -150,16 +154,16 @@ Cada etapa termina con una prueba que hay que pasar antes de seguir. Todo ocurre
 - Probado con Wompi simulado: 23/23 y la llave mala.
 
 
-- [x] Cron de conciliación (arriba). Falta verlo con un webhook perdido en sandbox.
-- [x] PSE y Bancolombia en `PENDING`: la reserva no se libera mientras Wompi diga `PENDING` (0004). Falta verlo en sandbox.
+- [x] Cron de conciliación (arriba). Visto en sandbox con un webhook perdido (2026-12-14).
+- [x] PSE y Bancolombia en `PENDING`: la reserva no se libera mientras Wompi diga `PENDING` (0004). PSE y Nequi probados en sandbox (2026-12-14).
 - [x] Pago aprobado tarde: pagado pero en revisión, con alerta `payment.late`.
 - [x] Firma mala → 401 + alerta `webhook.bad_signature` (visto en pruebas); monto distinto → revisión + alerta.
 
 ### Etapa 5. Panel de administración y despacho (parte de la primera entrega)
 
 - [x] Inicio de sesión del equipo (`staff`, roles, TOTP obligatorio): `docs/panel-seguridad.md`. Owner de pruebas creado (2026-12-10).
-- [x] Pedidos: lista con filtros, detalle, despacho con guía y correo "va en camino". Falta probarlo en pruebas.
-- [x] Inventario: stock por talla y preventa. Falta probarlo en pruebas.
+- [x] Pedidos: lista con filtros, detalle, despacho con guía y correo "va en camino". Probado en pruebas (2026-12-14).
+- [x] Inventario: stock por talla y preventa. Probado en pruebas (2026-12-14).
 - [ ] Reportes: ventas por día, producto y método de pago; conciliación contra el reporte de Wompi; exportar a Excel. Separado por `kind` para liquidar la participación de Cynocta.
 - [x] Devoluciones: se hacen en el panel de Wompi y se registran en el pedido (`refunded`) desde nuestro panel.
 
