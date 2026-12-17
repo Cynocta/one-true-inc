@@ -64,7 +64,7 @@ export function Staff({ me }: { me: Me }) {
         {error && <p className={s.warnText} role="alert">{error}</p>}
         {!people ? <p className={s.note}>Cargando…</p> : (
           <div className={s.tableWrap}>
-            <table className={s.table}>
+            <table className={`${s.table} ${s.cards}`}>
               <thead><tr><th>Persona</th><th>Rol</th><th>App autenticadora</th><th>Último ingreso</th><th>Estado</th><th /></tr></thead>
               <tbody>
                 {people.map((p) => {
@@ -72,17 +72,17 @@ export function Staff({ me }: { me: Me }) {
                   const manage = !self && canManage(me, p.role);
                   return (
                     <tr key={p.user_id}>
-                      <td><b>{p.name}</b>{self && <span className={s.badgeMuted} style={{ marginLeft: 6 }}>tú</span>}<br /><small className={s.muted}>{p.email}</small></td>
-                      <td>
+                      <td data-label="Persona"><b>{p.name}</b>{self && <span className={s.badgeMuted} style={{ marginLeft: 6 }}>tú</span>}<br /><small className={s.muted}>{p.email}</small></td>
+                      <td data-label="Rol">
                         {manage ? (
                           <select value={p.role} aria-label={`Rol de ${p.name}`} onChange={(e) => update(p, { role: e.target.value as Role }, `¿Cambiar el rol de ${p.name} a ${ROLE_LABEL[e.target.value as Role]}? Se cerrarán sus sesiones.`)}>
                             {assignable(me).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                           </select>
                         ) : ROLE_LABEL[p.role]}
                       </td>
-                      <td>{p.mfa ? <span className={s.badgeOk}>Vinculada</span> : p.pending_mfa ? <span className={s.badgeWarn}>Pendiente</span> : <span className={s.badgeBad}>Sin vincular</span>}</td>
-                      <td>{when(p.last_login_at)}{p.sessions > 0 && <><br /><small className={s.muted}>{p.sessions} sesión(es) abierta(s)</small></>}</td>
-                      <td>{p.active ? <span className={s.badgeOk}>Activo</span> : <span className={s.badgeMuted}>Desactivado</span>}</td>
+                      <td data-label="App autenticadora">{p.mfa ? <span className={s.badgeOk}>Vinculada</span> : p.pending_mfa ? <span className={s.badgeWarn}>Pendiente</span> : <span className={s.badgeBad}>Sin vincular</span>}</td>
+                      <td data-label="Último ingreso">{when(p.last_login_at)}{p.sessions > 0 && <><br /><small className={s.muted}>{p.sessions} sesión(es) abierta(s)</small></>}</td>
+                      <td data-label="Estado">{p.active ? <span className={s.badgeOk}>Activo</span> : <span className={s.badgeMuted}>Desactivado</span>}</td>
                       <td>
                         {manage && (
                           <div className={s.cardActions}>

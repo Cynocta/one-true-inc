@@ -46,20 +46,20 @@ export function ShopInventory({ me }: { me: Me }) {
               </div>
             )}
             <div className={s.tableWrap}>
-              <table className={s.table}>
+              <table className={`${s.table} ${s.cards}`}>
                 <thead><tr><th>Color</th><th>Talla</th><th>SKU</th><th className={s.num}>Stock físico</th><th className={s.num}>Reservado</th><th className={s.num}>Disponible</th><th className={s.num}>Vendido</th>{canStock && <th>Ajustar stock</th>}</tr></thead>
                 <tbody>
                   {p.variants?.map((v) => {
                     const avail = v.stock === null ? null : v.stock - v.reserved;
                     return (
                       <tr key={v.sku}>
-                        <td>{v.color ? COLOR[v.color] ?? v.color : "—"}</td>
-                        <td><b>{SIZE(v.size)}</b></td>
-                        <td className={s.mono}>{v.sku}</td>
-                        <td className={s.num}>{v.stock ?? <span className={s.muted}>sin control</span>}</td>
-                        <td className={s.num}>{v.reserved}</td>
-                        <td className={s.num}>{avail === null ? "—" : avail <= 0 ? <span className={s.badgeBad}>{avail}</span> : avail <= 3 ? <span className={s.badgeWarn}>{avail}</span> : avail}</td>
-                        <td className={s.num}>{v.sold}</td>
+                        <td data-label="Color">{v.color ? COLOR[v.color] ?? v.color : "—"}</td>
+                        <td data-label="Talla"><b>{SIZE(v.size)}</b></td>
+                        <td data-label="SKU" className={s.mono}>{v.sku}</td>
+                        <td data-label="Stock físico" className={s.num}>{v.stock ?? <span className={s.muted}>sin control</span>}</td>
+                        <td data-label="Reservado" className={s.num}>{v.reserved}</td>
+                        <td data-label="Disponible" className={s.num}>{avail === null ? "—" : avail <= 0 ? <span className={s.badgeBad}>{avail}</span> : avail <= 3 ? <span className={s.badgeWarn}>{avail}</span> : avail}</td>
+                        <td data-label="Vendido" className={s.num}>{v.sold}</td>
                         {canStock && (
                           <td>
                             <div className={s.cardActions}>

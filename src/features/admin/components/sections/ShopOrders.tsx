@@ -2,6 +2,7 @@
 
 /** Pedidos de la tienda: lista, detalle, despacho y revisión. El servidor valida rol y transiciones. */
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { skuInfo } from "@/features/shop/data/merch";
 import { adminFetch, authMessage, type Me } from "@/features/admin/lib/session";
 import { Card, downloadCsv, Drawer, Empty, Segmented } from "../ui";
 import s from "../admin.module.css";
@@ -21,6 +22,8 @@ interface Detail extends Row {
   history: { at: string; action: string; by: string | null; data: Record<string, unknown> | null }[] | null;
 }
 
+/** "Camiseta 2do aniversario · Negro · M" a partir del SKU (si no se reconoce, queda el SKU) */
+const lineName = (sku: string, size: string) => { const i = skuInfo(sku); return i ? `${i.product.name.es} · ${i.color.name.es}${i.size && i.size !== "U" ? ` · ${i.size}` : ""}` : `${sku} · talla ${size}`; };
 const COP = (n: number) => "$" + n.toLocaleString("es-CO");
 const DATE = (iso: string | null) => (iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" }) : "—");
 const FULFILL_LABEL: Record<string, string> = { unfulfilled: "Por preparar", preparing: "En preparación", shipped: "Enviado", delivered: "Entregado", returned: "Devuelto" };
@@ -75,18 +78,18 @@ export function ShopOrders({ me }: { me: Me }) {
         {error && <p className={s.warnText} role="alert">{error}</p>}
         {!data ? <p className={s.note}>Cargando…</p> : !data.rows.length ? <Empty>No hay pedidos en esta vista.</Empty> : (
           <div className={s.tableWrap}>
-            <table className={`${s.table} ${s.clickRows}`}>
+            <table className={`${s.table} ${s.cards} ${s.clickRows}`}>
               <thead><tr><th>Pedido</th><th>Fecha</th><th>Comprador</th><th>Ciudad</th><th>Tallas</th><th className={s.num}>Total</th><th>Estado</th></tr></thead>
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.id} onClick={() => setOpenId(r.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setOpenId(r.id); }}>
-                    <td className={s.mono}>{r.number}</td>
-                    <td>{DATE(r.paid_at ?? r.created_at)}</td>
-                    <td>{r.buyer ?? "—"}</td>
-                    <td>{r.city ?? "—"}</td>
-                    <td>{r.items ?? "—"}</td>
-                    <td className={s.num}>{COP(r.total_cop)}</td>
-                    <td><StatusBadge r={r} /></td>
+                    <td data-label="Pedido" className={s.mono}>{r.number}</td>
+                    <td data-label="Fecha">{DATE(r.paid_at ?? r.created_at)}</td>
+                    <td data-label="Comprador">{r.buyer ?? "—"}</td>
+                    <td data-label="Ciudad">{r.city ?? "—"}</td>
+                    <td data-label="Tallas">{r.items ?? "—"}</td>
+                    <td data-label="Total" className={s.num}>{COP(r.total_cop)}</td>
+                    <td data-label="Estado"><StatusBadge r={r} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -140,7 +143,7 @@ function OrderDrawer({ id, manager, onClose, onChanged }: { id: string | null; m
           </dl>
 
           <div className={s.lines}>
-            {d.lines?.map((l) => <div key={l.sku}><span>{l.sku} · talla {l.size} × {l.qty}</span><b>{COP(l.unit_price_cop * l.qty)}</b></div>)}
+            {d.lines?.map((l) => <div key={l.sku}><span>{lineName(l.sku, l.size)} × {l.qty}<br /><small className={s.muted}>{l.sku}</small></span><b>{COP(l.unit_price_cop * l.qty)}</b></div>)}
             <div><span>Envío</span><b>{COP(d.shipping_cop)}</b></div>
             <div className={s.linesTotal}><span>Total</span><b>{COP(d.total_cop)}</b></div>
           </div>

@@ -29,6 +29,7 @@ import { Mails } from "./sections/Mails";
 import { Sponsors } from "./sections/Sponsors";
 import { ROLE_LABEL, type Me } from "../lib/session";
 import { AdminStore, useAdmin } from "../lib/store";
+import { InstallApp } from "./InstallApp";
 import { downloadCsv, EASE, Segmented } from "./ui";
 import { useView } from "../lib/useView";
 import s from "./admin.module.css";
@@ -63,6 +64,12 @@ const INTRO: Partial<Record<SectionId, [string, string]>> = {
   personal: ["Panel", "Quién tiene acceso y con qué rol."],
 };
 
+/** Barra de pestañas del celular: las secciones de uso diario, en este orden (la quinta es "Más") */
+const TABS: { id: SectionId; label: string }[] = [
+  { id: "pedidos", label: "Pedidos" }, { id: "stock", label: "Inventario" }, { id: "tienda", label: "Resumen" },
+  { id: "alertas", label: "Alertas" }, { id: "correos", label: "Correos" }, { id: "personal", label: "Cuenta" },
+];
+
 /** Secciones donde el filtro de fechas tiene sentido */
 const USES_RANGE: SectionId[] = ["resumen", "ventas", "compradores", "peleadores"];
 
@@ -85,7 +92,7 @@ const MIN_ROLE: Partial<Record<SectionId, Me["role"]>> = { tienda: "admin", pedi
 function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const manager = me.role === "owner" || me.role === "admin";
   const allowed = (id: SectionId) => RANK[me.role] >= RANK[MIN_ROLE[id] ?? "readonly"];
-  const initials = me.name.split(/s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const initials = me.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const events = upcomingEvents();
   const [nav, setNav] = useState<SectionId>(RANK[me.role] >= RANK.ops ? "pedidos" : "stock");
   const [slug, setSlug] = useState(events[0].slug);
@@ -122,6 +129,8 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
   };
 
   const current = NAV.find((n) => n.id === nav)!;
+  const tabs = TABS.filter((t) => allowed(t.id)).slice(0, 4);
+  const inTabs = tabs.some((t) => t.id === nav);
   const noEvent = NO_EVENT.includes(nav);
   const intro = INTRO[nav];
 
@@ -152,6 +161,7 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
         </LayoutGroup>
         <div className={s.sideFoot}>
           <div className={s.user}><span>{initials}</span><div><b>{me.name}</b><small>{ROLE_LABEL[me.role]}</small></div></div>
+          <InstallApp />
           <button className={s.backSite} onClick={onLogout}>Cerrar sesión</button>
           <Link href="/es/" className={s.backSite}>← Ver sitio público</Link>
         </div>
@@ -159,12 +169,18 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
       {/* ---------------- Contenido ---------------- */}
       <main className={s.main}>
-        <div className={s.demoBar}>Resumen tienda, Pedidos tienda, Inventario tienda, Correos, Alertas y Personal son reales. Resumen, Ventas, Inventario, Compradores y Puerta (boletería) todavía muestran datos de ejemplo.</div>
+        {/* Barra fija del celular: menú + sección actual (en escritorio no se ve) */}
+        <div className={s.appbar}>
+          <button className={s.appbarBtn} onClick={() => setMenu(true)} aria-label="Abrir menú"><span /><span /><span /></button>
+          <b>{current.label}</b>
+          <span className={s.appbarUser} aria-hidden>{initials}</span>
+        </div>
+        {/* Solo en las secciones de boletería, que todavía no tienen API; las de tienda, correos, alertas y personal son reales */}
+        {!noEvent && <div className={s.demoBar}>Boletería: esta sección todavía muestra datos de ejemplo.</div>}
 
         <header className={s.top}>
-          <button className={s.burger} onClick={() => setMenu(!menu)} aria-label="Menú"><span /><span /><span /></button>
           {noEvent && intro ? (
-            <div className={s.topTitle}>
+            <div className={`${s.topTitle} ${s.topIntro}`}>
               <div className={s.topKicker}><span className={s.crumb}>{intro[0]}</span></div>
               <h1>{current.label}</h1>
               <p>{intro[1]}</p>
@@ -206,6 +222,23 @@ function Panel({ me, onLogout }: { me: Me; onLogout: () => void }) {
           {nav === "personal" && (manager ? <Staff me={me} /> : <div className={s.grid}><PasswordCard /></div>)}
         </motion.div>
       </main>
+
+      {/* Pestañas inferiores del celular */}
+      <nav className={s.tabbar} aria-label="Secciones principales">
+        {tabs.map((t) => {
+          const n = NAV.find((x) => x.id === t.id)!;
+          return (
+            <a key={t.id} href={`#${t.id}`} className={`${s.tab} ${nav === t.id ? s.tabOn : ""}`} onClick={(e) => { e.preventDefault(); go(t.id); }} aria-current={nav === t.id ? "page" : undefined}>
+              <Icon d={n.icon} />
+              <span>{t.label}</span>
+            </a>
+          );
+        })}
+        <button type="button" className={`${s.tab} ${!inTabs || menu ? s.tabOn : ""}`} onClick={() => setMenu(!menu)} aria-expanded={menu}>
+          <Icon d="M4 7h16M4 12h16M4 17h16" />
+          <span>Más</span>
+        </button>
+      </nav>
     </div>
   );
 }

@@ -28,16 +28,16 @@ export function Alerts() {
         {error && <p className={s.warnText} role="alert">{error}</p>}
         {!items ? <p className={s.note}>Cargando…</p> : !items.length ? <Empty>Sin alertas abiertas. Todo en orden.</Empty> : (
           <div className={s.tableWrap}>
-            <table className={s.table}>
+            <table className={`${s.table} ${s.cards}`}>
               <thead><tr><th>Nivel</th><th>Qué pasó</th><th>Pedido</th><th className={s.num}>Veces</th><th>Última vez</th><th /></tr></thead>
               <tbody>
                 {items.map((a) => (
                   <tr key={a.id} className={a.resolved_at ? s.faded : ""}>
-                    <td>{a.level === "critical" ? <span className={s.badgeBad}>Crítico</span> : <span className={s.badgeWarn}>Atención</span>}</td>
-                    <td><b>{a.title}</b>{a.message && <><br /><small className={s.muted}>{a.message}</small></>}</td>
-                    <td className={s.mono}>{a.order ?? "—"}</td>
-                    <td className={s.num}>{a.count}</td>
-                    <td>{DATE(a.last_at)}</td>
+                    <td data-label="Nivel">{a.level === "critical" ? <span className={s.badgeBad}>Crítico</span> : <span className={s.badgeWarn}>Atención</span>}</td>
+                    <td data-label="Qué pasó"><b>{a.title}</b>{a.message && <><br /><small className={s.muted}>{a.message}</small></>}</td>
+                    <td data-label="Pedido" className={s.mono}>{a.order ?? "—"}</td>
+                    <td data-label="Veces" className={s.num}>{a.count}</td>
+                    <td data-label="Última vez">{DATE(a.last_at)}</td>
                     <td>{a.resolved_at ? <span className={s.badgeMuted}>Resuelta</span> : <button className={s.tinyBtn} onClick={() => resolve(a.id)}>Resuelta</button>}</td>
                   </tr>
                 ))}
