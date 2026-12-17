@@ -1,0 +1,14 @@
+.doc { padding: 56px 0 96px; }
+.back { display: inline-flex; gap: 8px; font: 700 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: .1em; color: var(--red); margin-bottom: 28px; transition: gap .25s var(--ease); }
+.back:hover { gap: 14px; }
+.intro { font-size: 20px; color: #444; margin: 0 0 8px; }
+.updated { font: 600 13px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--mid); margin: 0 0 40px; }
+.doc h2 { font: 800 26px/1.1 var(--font-display); text-transform: uppercase; margin: 40px 0 14px; }
+.doc p, .doc li { font-size: 17px; line-height: 1.7; }
+.doc p { margin: 0 0 16px; }
+.doc ul { margin: 0 0 16px; padding-left: 22px; }
+.doc li { margin-bottom: 8px; }
+.nav { display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--gray-2); margin-top: 56px; padding-top: 24px; }
+.nav a { font: 700 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: .08em; padding: 11px 15px; background: var(--gray); transition: background .2s, color .2s; }
+.nav a:hover, .nav a[aria-current="page"] { background: var(--black); color: var(--white); }
+@media (max-width: 640px) { .intro { font-size: 18px; } .doc p, .doc li { font-size: 16px; } }
