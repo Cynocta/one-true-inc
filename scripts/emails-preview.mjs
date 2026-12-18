@@ -10,11 +10,11 @@ const sample = {
   number: "OT-2026-482913", paid_at: new Date().toISOString(),
   buyer: { name: "Ana María Pérez", email: "ana@example.com", phone: "+573001234567" },
   ship_to: { address: "Calle 10 # 43-20", details: "Apto 301", city: "Medellín", department: "Antioquia" },
-  shipping_method: "nacional", subtotal_cop: 280000, shipping_cop: 15000, total_cop: 295000,
+  shipping_method: "nacional", subtotal_cop: 279900, shipping_cop: 15000, total_cop: 294900,
   carrier: "Servientrega", tracking: "SV123456789", needs_review: false, preorder: true,
   items: [
-    { name: "Camiseta TrueBoxing 2do aniversario", sku: "CT2A2026-NEG-M", size: "M", qty: 1, unit_price_cop: 140000 },
-    { name: "Camiseta TrueBoxing 2do aniversario", sku: "CT2A2026-NEG-L", size: "L", qty: 1, unit_price_cop: 140000 },
+    { name: "Camiseta 2do aniversario", sku: "CT2A2026-NEG-M", size: "M", qty: 1, unit_price_cop: 169900 },
+    { name: "Gorra onetrue Collection 001", sku: "GR001-NEG-U", size: "U", qty: 1, unit_price_cop: 110000 },
   ],
 };
 const out = path.resolve("emails/.preview");
