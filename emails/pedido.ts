@@ -68,10 +68,10 @@ function steps(labels: string[], done: number): string {
 /** Marco común: franja roja, encabezado negro con la marca, contenido y pie negro */
 function layout(preheader: string, body: string): string {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>One True</title></head>
-<body style="margin:0;padding:0;background:${BRAND.gray};font-family:${BODY};color:${BRAND.ink}">
+<body style="margin:0;padding:0;background:${BRAND.red};font-family:${BODY};color:${BRAND.ink}">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${esc(preheader)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BRAND.gray}" style="background:${BRAND.gray}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-top:5px solid ${BRAND.red}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BRAND.red}" style="background:${BRAND.red}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff">
 <tr><td bgcolor="${BRAND.ink}" style="background:${BRAND.ink};padding:22px 32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td style="font-family:${DISPLAY};font-size:32px;line-height:32px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#ffffff">One <span style="color:${BRAND.red}">True</span></td>
