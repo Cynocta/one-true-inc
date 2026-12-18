@@ -8,6 +8,8 @@
  *  - ago25-* y album-ago25-*: serie YAT, editada el 29 ago 2025 (XMP), o sea la noche del 26 ago 2025.
  *    OJO: la carpeta "TrueBoxing 4 Septiembre 2026" tiene estas mismas fotos; está mal nombrada.
  *  - tb4-*: retratos de "Fotos peleadores/Peleas 06 de septiembre" (cartelera de TB4).
+ *  - tb4-portada y album-tb4-*: TB4 en el ring, carpeta "TrueBoxing 4 Septiembre 2026/GABO_TRUE_BOXING_2026_JPG"
+ *    (DSC01459, DSC00737, DSC01978, DSC01755, DSC01643). En pantalla se ve "TrueBoxing 4".
  *  - Nov 2024 y abr 2025: sin fotos en el Drive. Esos capítulos van sin foto hasta tener originales.
  */
 import type { Lang } from "@/shared/i18n/config";
@@ -35,8 +37,8 @@ export interface Chapter {
 
 const p = (file: string, es: string, en: string, focus?: string): Photo => ({ src: `/images/historia/${file}.webp`, alt: { es, en }, focus });
 
-/** Foto de portada (TB3, Drive). */
-export const COVER: Photo = p("tb3-grito", "Peleador grita de alegría con el brazo en alto en TrueBoxing 3", "Fighter roars with his arm raised at TrueBoxing 3", "55% 30%");
+/** Foto de portada (TB4, Drive). Antes era tb3-grito; One True pidió cambiarla (dic 2026). */
+export const COVER: Photo = p("tb4-portada", "Un peleador lanza un recto frente al logo de TrueBoxing en TrueBoxing 4", "A fighter throws a straight punch in front of the TrueBoxing logo at TrueBoxing 4", "40% 40%");
 
 export const FIRST_NIGHT = "2024-11-24T19:00:00-05:00";
 export const ANNIVERSARY = "2026-11-24T00:00:00-05:00";
@@ -129,14 +131,18 @@ export const CHAPTERS: Chapter[] = [
   },
 ];
 
-/** Álbum: más fotos de TB3 y de agosto de 2025 (Drive). */
+/** Álbum: fotos de TB4, TB3 y agosto de 2025 (Drive). */
 export const ALBUM: { photo: Photo; date: string }[] = [
+  { date: "2026-09-06", photo: p("album-tb4-1", "Peleador camina por el ring bajo la pantalla de TrueBoxing 4", "Fighter walks the ring under the TrueBoxing 4 screen") },
+  { date: "2026-09-06", photo: p("album-tb4-2", "Un golpe conecta en la cara en TrueBoxing 4", "A punch lands flush at TrueBoxing 4") },
   { date: "2026-04-26", photo: p("album-tb3-1", "Presentador en el ring de TrueBoxing 3", "Announcer in the TrueBoxing 3 ring") },
   { date: "2025-08-26", photo: p("album-ago25-1", "Peleador lanza un golpe en agosto de 2025", "Fighter throws a punch, August 2025") },
   { date: "2026-04-26", photo: p("album-tb3-2", "Pelea vista desde la esquina en TrueBoxing 3", "A bout seen from the corner at TrueBoxing 3") },
+  { date: "2026-09-06", photo: p("album-tb4-3", "Peleador en su esquina entre asaltos en TrueBoxing 4", "Fighter in his corner between rounds at TrueBoxing 4") },
   { date: "2026-04-26", photo: p("album-tb3-5", "El presentador anuncia la siguiente pelea en TrueBoxing 3", "The announcer calls the next bout at TrueBoxing 3") },
   { date: "2025-08-26", photo: p("album-ago25-2", "Peleador avanza en agosto de 2025", "Fighter moves forward, August 2025") },
   { date: "2026-04-26", photo: p("album-tb3-3", "Peleadores en el centro del ring en TrueBoxing 3", "Fighters in the center of the ring at TrueBoxing 3") },
+  { date: "2026-09-06", photo: p("album-tb4-4", "Intercambio contra la esquina en TrueBoxing 4", "Exchange in the corner at TrueBoxing 4") },
   { date: "2026-04-26", photo: p("album-tb3-6", "Peleador celebra con el puño en alto en TrueBoxing 3", "Fighter celebrates with a raised fist at TrueBoxing 3") },
   { date: "2026-04-26", photo: p("album-tb3-4", "Peleador espera en la esquina en TrueBoxing 3", "Fighter waits in the corner at TrueBoxing 3") },
 ];
