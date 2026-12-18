@@ -25,6 +25,10 @@
   display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; background: var(--page); color: var(--ink); font-family: var(--font-body), system-ui, sans-serif;
 }
 
+/* Base de todos los campos del panel (los de cada sección solo ajustan ancho o tamaño) */
+.app :where(input:not([type=checkbox]):not([type=radio]):not([type=search]), textarea) { height: 38px; background: var(--surface-2); color: var(--ink); border: 1px solid transparent; border-radius: var(--r-sm); padding: 0 12px; font: 500 14px/1 var(--font-body); outline: none; }
+.app :where(input:disabled) { opacity: .5; }
+
 /* ---------------- Barra lateral ---------------- */
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 22px 16px; background: var(--page); border-right: 1px solid var(--hair); }
 .sideBrand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
@@ -505,3 +509,9 @@ a.navItem { text-decoration: none; }
   .range::-webkit-scrollbar { display: none; }
   .range button { flex: 0 0 auto; }
 }
+
+/* Detalles comunes: botones principales y selectores con el mismo lenguaje (esquinas suaves) */
+.app :global(.btn) { border-radius: var(--r-sm); height: 46px; padding: 0 22px; font-size: 14px; }
+.formGrid select { height: 40px; width: 100%; background: var(--surface-2); color: var(--ink); border: 1px solid transparent; border-radius: var(--r-sm); padding: 0 10px; font: 500 14px/1 var(--font-body); }
+.scanForm input::placeholder { letter-spacing: .04em; font-size: 13px; font-weight: 600; }
+@media (max-width: 640px) { .formGrid select { height: 46px; font-size: 16px; } }

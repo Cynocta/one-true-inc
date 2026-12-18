@@ -40,7 +40,7 @@ const api = {
   ],
   "/mails": { counts: { all: 2 }, rows: [
     { id: "m1", kind: "order_paid", sent_at: iso(3), claimed_at: iso(3), to: "laura@correo.com", original_to: null, subject: "Recibimos tu pedido OT-10482", order: "OT-10482", status: "delivered", error: null },
-    { id: "m2", kind: "shipped", sent_at: iso(9), claimed_at: iso(9), to: "carlos@correo.com", original_to: null, subject: "Tu pedido va en camino", order: "OT-10481", status: "bounced", error: null },
+    { id: "m2", kind: "order_shipped", sent_at: iso(9), claimed_at: iso(9), to: "carlos@correo.com", original_to: null, subject: "Tu pedido va en camino", order: "OT-10481", status: "bounced", error: null },
   ] },
   "/staff": [
     { user_id: "u1", name: "Mateo Bustamante", email: "demo@cynocta.co", role: "owner", mfa: true, pending_mfa: false, last_login_at: iso(1), sessions: 1, active: true },
