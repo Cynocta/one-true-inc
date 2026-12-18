@@ -1,3 +1,4 @@
+import { hideInStoreMode } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import { ContactForm } from "@/features/contact/components/ContactForm";
 import s from "./ContactPage.module.css";
@@ -15,6 +16,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function ContactPage({ params }: P) {
+  hideInStoreMode();
   const t = translator((await params).lang);
   const channels = [
     { name: "WhatsApp", sub: t("c.whatsapp"), url: SOCIAL.whatsapp },

@@ -1,3 +1,4 @@
+import { hideInStoreMode } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import { FighterGrid } from "@/features/fighters/components/FighterGrid";
 import { PageHero } from "@/shared/ui/PageHero";
@@ -11,6 +12,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function FightersPage({ params }: P) {
+  hideInStoreMode();
   const t = translator((await params).lang);
   return (
     <>

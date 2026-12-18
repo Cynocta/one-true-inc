@@ -8,7 +8,7 @@ import { useI18n } from "@/shared/providers/I18nProvider";
 import { Wordmark } from "@/shared/ui/Brand";
 import { Ticker, type TickerItem } from "@/shared/ui/Ticker";
 import { cartCount, useCart } from "@/features/shop/lib/cart";
-import { PRESALE_ACTIVE, SOCIAL } from "@/shared/config/site";
+import { PRESALE_ACTIVE, SOCIAL, STORE_ONLY } from "@/shared/config/site";
 import type { DictKey } from "@/shared/i18n";
 import { LANGS, type Lang } from "@/shared/i18n/config";
 import { nextEvent } from "@/features/events/lib/queries";
@@ -16,18 +16,23 @@ import { fmtDate, href } from "@/shared/lib/format";
 import { SearchOverlay } from "./SearchOverlay";
 import s from "./Header.module.css";
 
-const LEFT: { path: string; key: DictKey; promo?: boolean }[] = [
+const ALL_LEFT: { path: string; key: DictKey; promo?: boolean }[] = [
   { path: "eventos", key: "nav.events" },
   { path: "rankings", key: "nav.rankings" },
   { path: "peleadores", key: "nav.fighters" },
   { path: "noticias", key: "nav.news" },
   ...(PRESALE_ACTIVE ? [{ path: "historia", key: "nav.story" as DictKey, promo: true }] : []),
 ];
-const RIGHT: { path: string; key: DictKey }[] = [
+const ALL_RIGHT: { path: string; key: DictKey }[] = [
   { path: "tienda", key: "nav.shop" },
   { path: "boletas", key: "nav.tickets" },
   { path: "contacto", key: "nav.contact" },
 ];
+
+/** En modo "solo tienda" (pruebas) el menú solo tiene Tienda e Historia; las demás vistas están escondidas. */
+const LEFT = STORE_ONLY ? ALL_LEFT.filter((n) => n.path === "historia") : ALL_LEFT;
+const RIGHT = STORE_ONLY ? ALL_RIGHT.filter((n) => n.path === "tienda") : ALL_RIGHT;
+const DRAWER = STORE_ONLY ? [...RIGHT, ...LEFT] : [{ path: "", key: "nav.home" as DictKey }, ...LEFT, ...RIGHT];
 
 export function IconInstagram() {
   return (
@@ -101,9 +106,9 @@ export function Header() {
   const ev = nextEvent();
   const tickerItems: TickerItem[] = [
     ...(PRESALE_ACTIVE ? [{ text: t("promo.presale"), href: `${href(lang, "historia")}#camiseta` }] : []),
-    t("ph.note"),
-    ev ? `${ev.name} · ${fmtDate(ev.date, lang, { day: "numeric", month: "short" })} · ${ev.venue}` : "",
-    t("home.ticker"),
+    ...(STORE_ONLY ? [] : [t("ph.note")]),
+    !STORE_ONLY && ev ? `${ev.name} · ${fmtDate(ev.date, lang, { day: "numeric", month: "short" })} · ${ev.venue}` : "",
+    ...(STORE_ONLY ? [] : [t("home.ticker")]),
     "#TrueBoxing",
     "#TrueKnuckles",
   ].filter((it) => it !== "");
@@ -140,9 +145,9 @@ export function Header() {
             <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className={`${s.icon} ${s.hideMobile}`} aria-label="Instagram"><IconInstagram /></a>
             <LangSwitch className={s.hideMobile} />
             <CartLink />
-            <button className={s.icon} onClick={() => setSearch(true)} aria-label={t("nav.search")}>
+            {!STORE_ONLY && <button className={s.icon} onClick={() => setSearch(true)} aria-label={t("nav.search")}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="2.4" d="M10.5 3a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM16 16l5 5" /></svg>
-            </button>
+            </button>}
           </nav>
         </div>
       </motion.header>
@@ -151,7 +156,7 @@ export function Header() {
         {open && (
           <motion.div className={s.drawer} initial={{ clipPath: "inset(0 0 100% 0)" }} animate={{ clipPath: "inset(0 0 0% 0)" }} exit={{ clipPath: "inset(0 0 100% 0)" }} transition={{ duration: 0.55, ease: [0.76, 0, 0.24, 1] }}>
             <nav>
-              {[{ path: "", key: "nav.home" as DictKey }, ...LEFT, ...RIGHT].map((n, i) => (
+              {DRAWER.map((n, i) => (
                 <motion.div key={n.path} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 + i * 0.05, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
                   <Link href={href(lang, n.path)} className={n.path && active(n.path) ? s.drawerActive : ""}>
                     <span className={s.drawerNum}>0{i + 1}</span>

@@ -1,3 +1,4 @@
+import { hideInStoreMode, unlessStoreOnly } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,7 @@ import { fmtDate, href, tx } from "@/shared/lib/format";
 
 type P = { params: Promise<{ lang: Lang; slug: string }> };
 
-export const generateStaticParams = () => LANGS.flatMap((lang) => NEWS.map((n) => ({ lang, slug: n.slug })));
+export const generateStaticParams = () => unlessStoreOnly(() => LANGS.flatMap((lang) => NEWS.map((n) => ({ lang, slug: n.slug }))));
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { lang, slug } = await params;
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function ArticlePage({ params }: P) {
+  hideInStoreMode();
   const { lang, slug } = await params;
   const n = getNews(slug);
   if (!n) notFound();

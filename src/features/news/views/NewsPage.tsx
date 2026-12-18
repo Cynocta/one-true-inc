@@ -1,3 +1,4 @@
+import { hideInStoreMode } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import { NewsFilter } from "@/features/news/components/NewsFilter";
 import { NewsCard } from "@/features/news/components/News";
@@ -15,6 +16,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function NewsPage({ params }: P) {
+  hideInStoreMode();
   const { lang } = await params;
   const t = translator(lang);
   return (

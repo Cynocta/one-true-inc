@@ -1,3 +1,4 @@
+import { hideInStoreMode } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TicketsView } from "@/features/tickets/components/TicketsView";
@@ -12,6 +13,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function TicketsPage({ params }: P) {
+  hideInStoreMode();
   const t = translator((await params).lang);
   return (
     <>

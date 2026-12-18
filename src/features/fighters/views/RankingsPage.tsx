@@ -1,3 +1,4 @@
+import { hideInStoreMode } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FighterArt } from "@/features/fighters/components/FighterArt";
@@ -19,6 +20,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function RankingsPage({ params }: P) {
+  hideInStoreMode();
   const { lang } = await params;
   const t = translator(lang);
 

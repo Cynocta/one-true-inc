@@ -30,6 +30,8 @@ export interface Product {
   care?: L10n;
   stock?: number; // EN REVISIÓN con One True
   presale?: boolean;
+  /** Sale en "Nuevos lanzamientos", arriba de las categorías */
+  isNew?: boolean;
   delivery?: L10n; // EN REVISIÓN
   returns?: L10n; // EN REVISIÓN
 }
@@ -76,7 +78,7 @@ export const PRODUCTS: Product[] = [
     // Las 3 últimas tienen las fechas del periódico deformadas por la IA: regenerarlas o quitarlas.
     gallery: TEE_BLACK,
     name: { es: "Camiseta 2do aniversario", en: "2nd Anniversary Tee" },
-    category: "camisetas", kind: "tee", price: 169900, featured: true, presale: true, stock: 30,
+    category: "camisetas", kind: "tee", price: 169900, featured: true, presale: true, isNew: true, stock: 30,
     tag: { es: "Preventa oficial", en: "Official presale" },
     desc: { es: "Camiseta oversize estampada para amantes del boxeo. Edición exclusiva del segundo aniversario.", en: "Oversize printed tee for boxing lovers. Exclusive second-anniversary edition." },
     fit: { es: "Oversize · Unisex", en: "Oversize · Unisex" },
@@ -94,7 +96,7 @@ export const PRODUCTS: Product[] = [
   { slug: "gorra-onetrue-collection-001", sku: "GR001", photo: "/images/merch/gorra.webp",
     gallery: [{ src: "/images/merch/gorra.webp", alt: { es: "Gorra negra con el logo onetrue bordado en blanco", en: "Black cap with the white embroidered onetrue logo" } }],
     name: { es: "Gorra onetrue Collection 001", en: "onetrue Collection 001 Cap" },
-    category: "gorras", kind: "cap", price: 110000, featured: true, presale: true,
+    category: "gorras", kind: "cap", price: 110000, featured: true, presale: true, isNew: true,
     tag: { es: "Preventa oficial", en: "Official presale" },
     desc: { es: "Gorra negra con el logo onetrue bordado en relieve y los guantes de TrueBoxing en el costado. Colección 001, MMXXVI.", en: "Black cap with the raised embroidered onetrue logo and the TrueBoxing gloves on the side. Collection 001, MMXXVI." },
     fit: { es: "Visera curva · Talla única ajustable", en: "Curved brim · One size, adjustable" },

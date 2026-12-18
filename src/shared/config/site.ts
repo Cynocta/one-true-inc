@@ -53,3 +53,10 @@ export const TICKETS: TicketZone[] = [
     name: { es: "General", en: "General" }, prices: [96000, 108000, 120000],
     perks: { es: ["Entrada general", "Acceso a la barra"], en: ["General admission", "Bar access"] } },
 ];
+
+/**
+ * Modo "solo tienda" (NEXT_PUBLIC_SITE_MODE=tienda): el inicio es la tienda y solo existen Tienda e Historia
+ * (más las páginas legales). Eventos, peleadores, rankings, noticias, boletas y contacto quedan ESCONDIDAS:
+ * el código sigue ahí y vuelven al quitar la variable. Hoy lo usa el entorno de pruebas (.github/workflows/deploy.yml).
+ */
+export const STORE_ONLY = process.env.NEXT_PUBLIC_SITE_MODE === "tienda";

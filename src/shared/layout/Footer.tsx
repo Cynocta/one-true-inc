@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BrandBadge, Logo } from "@/shared/ui/Brand";
 import { Reveal } from "@/shared/ui/motion";
-import { SOCIAL } from "@/shared/config/site";
+import { SOCIAL, STORE_ONLY } from "@/shared/config/site";
 import { translator } from "@/shared/i18n";
 import type { Lang } from "@/shared/i18n/config";
 import { href } from "@/shared/lib/format";
@@ -10,7 +10,7 @@ import s from "./Footer.module.css";
 
 export function Footer({ lang }: { lang: Lang }) {
   const t = translator(lang);
-  const explore = [
+  const explore = STORE_ONLY ? [["tienda", t("nav.shop")], ["historia", t("nav.story")]] : [
     ["eventos", t("nav.events")],
     ["rankings", t("nav.rankings")],
     ["peleadores", t("nav.fighters")],
@@ -37,8 +37,8 @@ export function Footer({ lang }: { lang: Lang }) {
         </Reveal>
         <Reveal delay={0.1}>
           <h5>{t("foot.company")}</h5>
-          <Link href={href(lang, "contacto")}>{t("foot.about")}</Link>
-          <Link href={href(lang, "contacto")}>{t("nav.contact")}</Link>
+          {!STORE_ONLY && <Link href={href(lang, "contacto")}>{t("foot.about")}</Link>}
+          {!STORE_ONLY && <Link href={href(lang, "contacto")}>{t("nav.contact")}</Link>}
           <Link href={href(lang, "legal/terminos")}>{t("foot.terms")}</Link>
           <Link href={href(lang, "legal/envios")}>{t("foot.shipping")}</Link>
           <Link href={href(lang, "legal/devoluciones")}>{t("foot.returns")}</Link>

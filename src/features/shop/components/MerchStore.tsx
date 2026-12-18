@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "@/shared/providers/I18nProvider";
 import { sellable, type Catalog } from "@/features/shop/lib/api";
 import { CART_MAX_QTY, cart, cartCount, useCart } from "@/features/shop/lib/cart";
@@ -37,12 +38,20 @@ export function MerchStore() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
 
+  // el carrito lateral se dibuja en <body>: dentro de la página lo tapaba el footer al bajar (ver nota en el JSX)
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const prev = useRef("");
+
   const detail = PRODUCTS.find((p) => p.slug === hash) ?? null;
-  const sec = hash === "preventa" || CATEGORIES.some((k) => k.id === hash) ? hash : detail ? (detail.presale ? "preventa" : detail.category) : null;
-  const presale = PRODUCTS.filter((p) => p.presale);
-  const secName = sec === "preventa" ? c.presale : tx(CATEGORIES.find((k) => k.id === sec)?.name ?? { es: "", en: "" }, lang);
-  const list = sec === "preventa" ? presale : PRODUCTS.filter((p) => p.category === sec);
+  const sec = CATEGORIES.some((k) => k.id === hash) ? hash : detail ? detail.category : null;
+  // arriba de las categorías: los productos nuevos, a la vista, sin entrar a ninguna categoría
+  const launches = PRODUCTS.filter((p) => p.isNew);
+  const cats = CATEGORIES.filter((k) => PRODUCTS.some((p) => p.category === k.id));
+  const secName = tx(CATEGORIES.find((k) => k.id === sec)?.name ?? { es: "", en: "" }, lang);
+  const list = PRODUCTS.filter((p) => p.category === sec);
   const go = (to: string) => {
+    prev.current = hash;
     if (to) window.location.hash = to;
     else history.pushState(null, "", window.location.pathname + window.location.search);
     setHash(to);
@@ -100,46 +109,35 @@ export function MerchStore() {
         <div className="wrap">
           {detail ? (
             <>
-              <button className={s.back} onClick={() => go(sec ?? "")}>← {c.back}</button>
+              {/* volver a la categoría de donde venías, o al inicio de la tienda si entraste desde "Nuevos lanzamientos" */}
+              <button className={s.back} onClick={() => go(CATEGORIES.some((k) => k.id === prev.current) ? prev.current : "")}>← {c.back}</button>
               <ProductPanel key={detail.slug} p={detail} catalog={catalog} onAdd={add} />
             </>
           ) : !sec ? (
             <>
-              <Reveal className="sec-head"><h2>{c.categories}</h2></Reveal>
+              {launches.length > 0 && (
+                <>
+                  <Reveal className="sec-head"><h2>{c.newDrops}</h2></Reveal>
+                  <Stagger className={s.grid}>
+                    {launches.map((p) => <StaggerItem key={p.slug}><ProductCard p={p} onOpen={go} /></StaggerItem>)}
+                  </Stagger>
+                </>
+              )}
+              <Reveal className={`sec-head ${s.catsHead}`}><h2>{c.categories}</h2></Reveal>
               <Stagger className={s.cats}>
-                {/* por ahora todo está en preventa: las categorías normales solo aparecen si tienen productos fuera de preventa */}
-                {CATEGORIES.filter((k) => PRODUCTS.some((p) => p.category === k.id && !p.presale)).map((k) => (
+                {cats.map((k) => (
                   <StaggerItem key={k.id}>
-                    <CatTile name={tx(k.name, lang)} count={PRODUCTS.filter((p) => p.category === k.id && !p.presale).length} img={PRODUCTS.find((p) => p.category === k.id && !p.presale)?.photo} unit={c.items} onClick={() => go(k.id)} />
+                    <CatTile name={tx(k.name, lang)} count={PRODUCTS.filter((p) => p.category === k.id).length} img={PRODUCTS.find((p) => p.category === k.id)?.photo} unit={c.items} onClick={() => go(k.id)} />
                   </StaggerItem>
                 ))}
               </Stagger>
-              {presale.length > 0 && (
-                <Reveal>
-                  <CatTile wide hot name={c.presale} sub={c.presaleSub} count={presale.length} img={presale[0].photo} unit={c.items} onClick={() => go("preventa")} />
-                </Reveal>
-              )}
             </>
           ) : (
             <>
               <button className={s.back} onClick={() => go("")}>← {c.back}</button>
               <Reveal className="sec-head"><h2>{secName}</h2></Reveal>
               <Stagger key={sec} className={s.grid}>
-                {list.map((p) => (
-                  <StaggerItem key={p.slug}>
-                    <button className={s.card} onClick={() => go(p.slug)} aria-label={tx(p.name, lang)}>
-                      <span className={s.cardArt} style={{ background: `radial-gradient(circle at 50% 60%, ${p.colors[0].hex}33, transparent 70%), var(--gray)` }}>
-                        <ProductArt p={p} />
-                        {p.tag && <i className={s.tag}>{tx(p.tag, lang)}</i>}
-                        <span className={s.quick}>{c.quick}</span>
-                      </span>
-                      <span className={s.cardInfo}>
-                        <b>{tx(p.name, lang)}</b>
-                        <span>{fmtMoney(p.price)}</span>
-                      </span>
-                    </button>
-                  </StaggerItem>
-                ))}
+                {list.map((p) => <StaggerItem key={p.slug}><ProductCard p={p} onOpen={go} /></StaggerItem>)}
               </Stagger>
             </>
           )}
@@ -148,6 +146,8 @@ export function MerchStore() {
       </section>
       </div>
 
+      {/* Portal a <body>: la página tiene una animación de entrada (crea su propia capa) y el footer, que viene después en el DOM, se pintaba ENCIMA del carrito al bajar mucho */}
+      {mounted && createPortal(
       <AnimatePresence>
         {open && (
           <>
@@ -187,7 +187,7 @@ export function MerchStore() {
             </motion.aside>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </>
   );
 }
@@ -322,6 +322,25 @@ function CatTile({ name, count, img, unit, sub, wide, hot, onClick }: { name: st
         <b>{name}</b>
         {sub && <em>{sub}</em>}
         <small>{count} {unit} →</small>
+      </span>
+    </button>
+  );
+}
+
+/** Tarjeta de producto (misma en "Nuevos lanzamientos" y en cada categoría). */
+function ProductCard({ p, onOpen }: { p: Product; onOpen: (slug: string) => void }) {
+  const { lang } = useI18n();
+  const c = COPY[lang];
+  return (
+    <button className={s.card} onClick={() => onOpen(p.slug)} aria-label={tx(p.name, lang)}>
+      <span className={s.cardArt} style={{ background: `radial-gradient(circle at 50% 60%, ${p.colors[0].hex}33, transparent 70%), var(--gray)` }}>
+        <ProductArt p={p} />
+        {p.tag && <i className={s.tag}>{tx(p.tag, lang)}</i>}
+        <span className={s.quick}>{c.quick}</span>
+      </span>
+      <span className={s.cardInfo}>
+        <b>{tx(p.name, lang)}</b>
+        <span>{fmtMoney(p.price)}</span>
       </span>
     </button>
   );

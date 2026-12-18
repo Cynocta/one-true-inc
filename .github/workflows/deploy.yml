@@ -58,6 +58,8 @@ jobs:
         env:
           NEXT_PUBLIC_SITE_URL: https://pruebas.onetrueinc.com
           NEXT_PUBLIC_CHECKOUT_MODE: live
+          # Pruebas muestra solo Tienda e Historia: las demás vistas quedan escondidas (no borradas)
+          NEXT_PUBLIC_SITE_MODE: tienda
           # Turnstile (anti-bots al crear pedidos). La llave del sitio es pública; la secreta es
           # TURNSTILE_SECRET_KEY en el Worker. Widget "onetrue-pruebas" (solo pruebas.onetrueinc.com).
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGpmlqKnh_RtnxaB

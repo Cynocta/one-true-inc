@@ -1,3 +1,4 @@
+import { hideInStoreMode } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import { EventCard } from "@/features/events/components/EventCard";
 import { Tabs } from "@/features/events/components/EventTabs";
@@ -15,6 +16,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function EventsPage({ params }: P) {
+  hideInStoreMode();
   const { lang } = await params;
   const t = translator(lang);
   const list = (events: ReturnType<typeof upcomingEvents>) => (

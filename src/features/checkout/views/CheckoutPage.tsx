@@ -1,3 +1,4 @@
+import { hideInStoreMode } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Checkout } from "@/features/checkout/components/Checkout";
@@ -11,6 +12,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function CheckoutPage({ params }: P) {
+  hideInStoreMode();
   const { lang } = await params;
   return (
     <section className="sec sec-gray" style={{ paddingTop: 48 }}>

@@ -1,3 +1,4 @@
+import { hideInStoreMode, unlessStoreOnly } from "@/shared/lib/storeMode";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,7 @@ import { fmtDate, fmtTime, href, tx } from "@/shared/lib/format";
 
 type P = { params: Promise<{ lang: Lang; slug: string }> };
 
-export const generateStaticParams = () => LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, slug: e.slug })));
+export const generateStaticParams = () => unlessStoreOnly(() => LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, slug: e.slug }))));
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { slug } = await params;
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function EventDetailPage({ params }: P) {
+  hideInStoreMode();
   const { lang, slug } = await params;
   const e = getEvent(slug);
   if (!e) notFound();
