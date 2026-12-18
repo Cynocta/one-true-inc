@@ -68,7 +68,38 @@ export function CountUp({ to, duration = 1.6, suffix = "" }: { to: number; durat
 
 /** Texto que aparece letra por letra / palabra por palabra con un golpe */
 export function SplitText({ text, className, delay = 0, by = "word" }: { text: string; className?: string; delay?: number; by?: "word" | "char" }) {
-  const parts = by === "word" ? text.split(" ") : [...text];
+  if (by === "char") {
+    // Letras agrupadas por palabra: la palabra no se parte al saltar de línea y el espacio entre palabras se ve
+    let n = 0;
+    const words = text.split(" ");
+    return (
+      <span className={className} aria-label={text}>
+        {words.map((w, wi) => (
+          <span key={wi}>
+            <span style={{ display: "inline-block", whiteSpace: "nowrap" }} aria-hidden>
+              {[...w].map((c, ci) => {
+                const i = n++;
+                return (
+                  <span key={ci} style={{ display: "inline-block", overflow: "hidden", verticalAlign: "bottom" }}>
+                    <motion.span
+                      style={{ display: "inline-block" }}
+                      initial={{ y: "110%" }}
+                      animate={{ y: 0 }}
+                      transition={{ duration: 0.9, delay: delay + i * 0.03, ease: EASE }}
+                    >
+                      {c}
+                    </motion.span>
+                  </span>
+                );
+              })}
+            </span>
+            {wi < words.length - 1 ? " " : ""}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  const parts = text.split(" ");
   return (
     <span className={className} aria-label={text}>
       {parts.map((p, i) => (
