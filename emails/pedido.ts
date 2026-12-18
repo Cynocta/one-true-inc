@@ -70,14 +70,14 @@ function layout(preheader: string, body: string): string {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>One True</title></head>
 <body style="margin:0;padding:0;background:${BRAND.red};font-family:${BODY};color:${BRAND.ink}">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${esc(preheader)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BRAND.red}" style="background:${BRAND.red}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BRAND.red}" style="background:${BRAND.red}"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:600px;background:#ffffff">
 <tr><td bgcolor="${BRAND.ink}" style="background:${BRAND.ink};padding:22px 32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td style="font-family:${DISPLAY};font-size:32px;line-height:32px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#ffffff">One <span style="color:${BRAND.red}">True</span></td>
 <td align="right" style="font-family:${DISPLAY};font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8b8b93">Merch oficial</td>
 </tr></table></td></tr>
-<tr><td style="padding:36px 32px 32px">${body}</td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:36px 32px 32px">${body}</td></tr>
 <tr><td bgcolor="${BRAND.ink}" style="background:${BRAND.ink};padding:26px 32px;font-family:${BODY};font-size:12px;line-height:19px;color:#9a9aa2">
 <p style="margin:0 0 10px;font-family:${DISPLAY};font-size:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff">La casa del verdadero boxeo</p>
 <p style="margin:0 0 14px"><a href="${INSTAGRAM}" style="color:#ffffff;text-decoration:underline">Instagram</a> &nbsp;·&nbsp; <a href="${BRAND.site}/es/tienda/" style="color:#ffffff;text-decoration:underline">Tienda</a> &nbsp;·&nbsp; <a href="${BRAND.site}/es/legal/devoluciones/" style="color:#ffffff;text-decoration:underline">Cambios y devoluciones</a> &nbsp;·&nbsp; <a href="${BRAND.site}/es/legal/privacidad/" style="color:#ffffff;text-decoration:underline">Privacidad</a></p>
