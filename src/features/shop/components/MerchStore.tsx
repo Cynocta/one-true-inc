@@ -117,7 +117,7 @@ export function MerchStore() {
             <>
               {launches.length > 0 && (
                 <>
-                  <Reveal className="sec-head"><h2>{c.newDrops}</h2></Reveal>
+                  <Reveal className="sec-head"><h2>{c.presale}</h2></Reveal>
                   <Stagger className={s.grid}>
                     {launches.map((p) => <StaggerItem key={p.slug}><ProductCard p={p} onOpen={go} /></StaggerItem>)}
                   </Stagger>

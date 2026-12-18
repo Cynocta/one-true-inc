@@ -175,7 +175,8 @@
 
 /* categorías */
 .catsHead { margin-top: 72px; }
-.cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px; }
+.cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; }
+.cats .tile { aspect-ratio: 16 / 9; }
 .tile { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; overflow: hidden; background: var(--black); color: var(--white); text-align: left; cursor: pointer; isolation: isolate; }
 .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .75; transition: transform .7s var(--ease), opacity .4s; z-index: -2; }
 .tile::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(0,0,0,.85), transparent 65%); }
@@ -197,3 +198,4 @@
 .qty button:disabled { opacity: .35; cursor: not-allowed; }
 .compare { margin-left: 12px; color: var(--mid); font-size: 18px; font-weight: 600; }
 .fewLeft, .warn { margin: 0; color: var(--red); font-weight: 600; font-size: 13px; }
+
