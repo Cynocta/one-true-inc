@@ -2,7 +2,8 @@
 
 /**
  * Gráficas del dashboard en SVG puro (sin librerías).
- * Reglas: una sola escala por gráfica, líneas de 2px, barras ≤ 24px con punta redondeada,
+ * ÚNICO kit de gráficas del panel: ninguna sección dibuja SVG propio ni usa otra librería.
+ * Reglas: una sola escala por gráfica, líneas de 2px, barras ≤ 14px con punta redondeada,
  * 2px de separación entre segmentos, textos en tinta neutra (nunca en el color de la serie),
  * leyenda cuando hay ≥ 2 series y tooltip al pasar el mouse.
  */
@@ -120,7 +121,7 @@ export function Columns({ values, labels, format = (n: number) => String(n), uni
   const W = 720, H = 200, P = { l: 36, r: 8, t: 14, b: 24 };
   const max = niceMax(Math.max(1, ...values));
   const band = (W - P.l - P.r) / values.length;
-  const bw = Math.min(24, band - 2);
+  const bw = Math.min(14, band * 0.6);
   const y = (v: number) => H - P.b - (v / max) * (H - P.t - P.b);
   const peak = values.indexOf(Math.max(...values));
   return (
@@ -223,7 +224,7 @@ export function HBars({ rows, format = (n: number) => n.toLocaleString("es-CO"),
 }
 
 /* ---------------------------------------------------------------- Embudo (rampa ordinal de un solo tono) */
-const FUNNEL_STEPS = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab"];
+const FUNNEL_STEPS = ["color-mix(in srgb, var(--series-1) 45%, transparent)", "color-mix(in srgb, var(--series-1) 62%, transparent)", "color-mix(in srgb, var(--series-1) 80%, transparent)", "var(--series-1)"];
 export function Funnel({ steps }: { steps: { label: string; value: number }[] }) {
   const max = steps[0].value;
   return (
