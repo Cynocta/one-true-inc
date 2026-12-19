@@ -3,9 +3,11 @@
 Una URL fija donde se publica `develop` para probar todo (tienda, pagos con Wompi sandbox, panel, alertas) **antes** de pasar a producción.
 
 ```
-  trabajo en develop ──push──▶ GitHub revisa tipos y compila (no publica nada)
-                                   │
-                     botón "Run workflow" (a mano)
+  rama ──PR──▶ GitHub corre las pruebas (tipos, unitarias, integración, build)
+                                   │ se mezcla a develop
+                                   ▼
+                     pruebas otra vez → migraciones de pruebas → publica → prueba de humo
+                     (si algo falla: aviso al grupo de Telegram)
                                    ▼
                      https://pruebas.onetrueinc.com   ← se prueba aquí
                      · base de datos de PRUEBAS (otro proyecto de Supabase)
@@ -120,7 +122,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 (Opcional, cuando esté Uptime Kuma: `ALERT_HEARTBEAT_URL` y `IP_SALT`.)
 
 ### 6. Primer despliegue
-GitHub → **Actions** → **"Develop: chequeos y despliegue manual"** → **Run workflow** → rama `develop` → escribe `desplegar` → Run.
+Cualquier push a `develop` publica solo (si pasan las pruebas). Para publicar a mano: GitHub → **Actions** → **"Develop: pruebas y despliegue a pruebas"** → **Run workflow** → rama `develop` → escribe `desplegar` → Run.
 La primera vez Cloudflare crea el subdominio `pruebas.onetrueinc.com` (puede tardar unos minutos en responder).
 
 Comprobación: `https://pruebas.onetrueinc.com/api/health` debe decir `{"ok":true,"db":true,"payments":true,"webhook":true,…}`.
@@ -134,9 +136,17 @@ Comprobación: `https://pruebas.onetrueinc.com/api/health` debe decir `{"ok":tru
 
 ## Cada vez que quieras probar
 
-1. Los cambios están en `develop` (cada push solo revisa que compile; no publica).
-2. GitHub → Actions → **Run workflow** → escribir `desplegar`.
-3. Probar en `https://pruebas.onetrueinc.com`.
+1. Trabajar en una rama y abrir PR hacia `develop`: GitHub corre las pruebas (`npm test` y `npm run test:integracion` en local hacen lo mismo).
+2. Al mezclar el PR, GitHub aplica las migraciones nuevas en la base de PRUEBAS, publica y corre la prueba de humo (`scripts/humo-pruebas.sh`). Tarda unos 5 minutos.
+3. Probar en `https://pruebas.onetrueinc.com`. Si el despliegue falló, llega aviso al grupo de Telegram.
+
+### Migraciones en la base de pruebas
+
+- Las aplica `scripts/migrar-pruebas.sh` al desplegar, en orden y cada una en su transacción. Lleva el registro en la tabla `onetrue.migraciones_aplicadas`.
+- `supabase/pruebas-migraciones.txt` dice cuáles ya estaban aplicadas a mano (`base`) y cuáles no se aplican solas (`omitir`, hoy la 0015 de PayPal).
+- Necesita el secreto del repo `PRUEBAS_DB_URL`: Supabase (proyecto de pruebas) → **Connect** → **Session pooler** → copiar la URI con la contraseña de la base. Se carga con `gh secret set PRUEBAS_DB_URL --repo Cynocta/one-true-inc` (lo pide sin mostrarlo). Tiene que ser el pooler: GitHub no llega a la conexión directa (solo IPv6).
+- Sin ese secreto, un push que traiga migraciones nuevas se detiene antes de publicar (para no subir código que dependa de una tabla que no existe).
+- **Producción no**: las migraciones del VPS siguen a mano.
 
 ### Lista de pruebas de pagos (sandbox)
 
@@ -161,7 +171,7 @@ Comprobación: `https://pruebas.onetrueinc.com/api/health` debe decir `{"ok":tru
 - **Nunca** usar llaves de producción (`pub_prod_…`, `prod_…`) ni la base de producción aquí.
 - El panel tiene las mismas protecciones que producción (TOTP, roles, bitácora).
 - El sitio de pruebas es público, pero no se indexa y no cobra. Si se quiere cerrar solo al equipo, se puede poner **Cloudflare Access** delante de `pruebas.onetrueinc.com`, dejando libre `/api/wompi/webhook` para que Wompi pueda avisar.
-- En GitHub → Settings → Environments → `develop` se puede exigir que alguien apruebe cada despliegue.
+- En GitHub → Settings → Environments → `develop` se puede exigir que alguien apruebe cada despliegue (el despliegue automático esperaría esa aprobación).
 
 ## Pasar a producción (más adelante)
 

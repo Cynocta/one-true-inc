@@ -1,15 +1,23 @@
-# develop → Worker "onetrue-develop" (entorno de pruebas en onetrue-develop.<cuenta>.workers.dev)
+# develop → Worker "onetrue-develop" (https://pruebas.onetrueinc.com). Plan: docs/plan-ci-pruebas.md
 #
-# - Cada push o PR a develop: revisa tipos, pruebas unitarias, compila (normal y solo tienda) y corre las
-#   pruebas de integración (Worker + Supabase local + Wompi simulado). No despliega nada.
-# - Desplegar es manual: GitHub → Actions → "Develop: chequeos y despliegue manual" → Run workflow,
-#   o `gh workflow run deploy.yml --ref develop -f confirmar=desplegar`. Solo despliega si las pruebas pasan.
-# Plan: docs/plan-ci-pruebas.md (fase 2: despliegue automático).
+# - PR a develop: tipos, pruebas unitarias, build (normal y solo tienda) y pruebas de integración
+#   (Worker + Supabase local + Wompi simulado). No despliega nada.
+# - Push a develop (o sea, al mezclar un PR): lo mismo y, si todo pasa, despliega solo:
+#     1. aplica las migraciones pendientes en el Supabase Cloud de PRUEBAS (scripts/migrar-pruebas.sh)
+#     2. compila y publica el Worker
+#     3. prueba de humo contra pruebas.onetrueinc.com (scripts/humo-pruebas.sh)
+#   Si algo falla, avisa al grupo de Telegram "OneTrue · Alertas".
+# - Se puede volver a desplegar a mano: Actions → Run workflow, o
+#   `gh workflow run deploy.yml --ref develop -f confirmar=desplegar`.
+# - Producción (main, Supabase del VPS) no se toca desde aquí.
 #
-# Secretos del repo: CLOUDFLARE_API_TOKEN (permiso "Workers Scripts: Edit") y CLOUDFLARE_ACCOUNT_ID.
-# Los secretos de la app (Supabase, Wompi, Telegram, panel) viven en el Worker, no aquí:
-# ver docs/entorno-desarrollo.md.
-name: "Develop: chequeos y despliegue manual"
+# Secretos del repo (GitHub → Settings → Secrets → Actions):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   publicar el Worker
+#   PRUEBAS_DB_URL                                 conexión al Postgres de PRUEBAS (pooler de sesión, IPv4).
+#                                                  Sin él, un push que traiga migraciones nuevas se detiene.
+#   ALERT_TELEGRAM_TOKEN, ALERT_TELEGRAM_CHAT     aviso si falla (opcionales; sin ellos no se avisa)
+# Los secretos de la app (Supabase, Wompi, Telegram, panel) viven en el Worker: docs/entorno-desarrollo.md.
+name: "Develop: pruebas y despliegue a pruebas"
 
 on:
   push:
@@ -19,13 +27,14 @@ on:
   workflow_dispatch:
     inputs:
       confirmar:
-        description: 'Escribe "desplegar" para publicar develop en el entorno de pruebas'
+        description: 'Escribe "desplegar" para volver a publicar develop en el entorno de pruebas'
         required: true
         default: ""
 
+# Un PR nuevo cancela la corrida vieja del mismo PR; los despliegues nunca se cortan a la mitad.
 concurrency:
   group: develop-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -74,19 +83,52 @@ jobs:
   deploy:
     name: Desplegar entorno de pruebas
     needs: [check, integracion]
-    # Solo a mano, solo desde develop y solo si se escribió "desplegar"
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && github.event.inputs.confirmar == 'desplegar'
+    # Push a develop, o a mano escribiendo "desplegar"
+    if: >-
+      github.ref == 'refs/heads/develop' && (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && github.event.inputs.confirmar == 'desplegar'))
     runs-on: ubuntu-latest
     environment: develop
+    timeout-minutes: 15
+    concurrency:
+      group: despliegue-pruebas
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Tienda conectada al Supabase de pruebas (catálogo y pedidos reales de prueba).
-      # Sin llaves de Wompi el pago responde "payments_off" hasta cargar las de sandbox.
+
+      # 1. Migraciones pendientes en la base de PRUEBAS, antes del código que las usa.
+      #    Cada una en su propia transacción: si una falla, no se despliega nada.
+      - name: Migraciones pendientes (Supabase de pruebas)
+        env:
+          PRUEBAS_DB_URL: ${{ secrets.PRUEBAS_DB_URL }}
+          PRUEBAS_REF: rtaflovadzoanspemxbh
+          ANTES: ${{ github.event.before }}
+        run: |
+          if [ -n "$PRUEBAS_DB_URL" ]; then
+            bash scripts/migrar-pruebas.sh
+            exit 0
+          fi
+          # Sin la conexión: solo se sigue si este push no trae migraciones
+          if [ -n "$ANTES" ] && git cat-file -e "$ANTES" 2>/dev/null; then
+            NUEVAS=$(git diff --name-only --diff-filter=AM "$ANTES" HEAD -- supabase/migrations | grep -v 0015_ || true)
+          else
+            NUEVAS="(no se pudo comparar con el despliegue anterior)"
+          fi
+          if [ -n "$NUEVAS" ]; then
+            echo "::error::Falta el secreto PRUEBAS_DB_URL y hay migraciones que aplicar: $NUEVAS"
+            exit 1
+          fi
+          echo "::warning::Falta el secreto PRUEBAS_DB_URL: no se revisaron migraciones (este push no trae ninguna)."
+
+      # 2. Tienda conectada al Supabase de pruebas (catálogo y pedidos reales de prueba).
       - run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://pruebas.onetrueinc.com
@@ -96,13 +138,45 @@ jobs:
           # Turnstile (anti-bots al crear pedidos). La llave del sitio es pública; la secreta es
           # TURNSTILE_SECRET_KEY en el Worker. Widget "onetrue-pruebas" (solo pruebas.onetrueinc.com).
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGpmlqKnh_RtnxaB
-      # Que ningún buscador indexe el entorno de pruebas
-      - name: noindex en el entorno de pruebas
+      - name: noindex y versión publicada
         run: |
+          # Que ningún buscador indexe el entorno de pruebas
           printf '\n/*\n  X-Robots-Tag: noindex, nofollow\n' >> out/_headers
+          # Para que la prueba de humo sepa que ya está viendo este commit
+          echo "$GITHUB_SHA" > out/version.txt
       - name: Desplegar a Cloudflare (Worker onetrue-develop)
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+
+      # 3. Prueba de humo contra lo recién publicado (solo lee, ~10 solicitudes)
+      - name: Prueba de humo
+        run: bash scripts/humo-pruebas.sh https://pruebas.onetrueinc.com "$GITHUB_SHA"
+
+  avisar:
+    name: Avisar a Telegram si falló
+    needs: [check, integracion, deploy]
+    if: failure() && github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mensaje al grupo "OneTrue · Alertas"
+        env:
+          TOKEN: ${{ secrets.ALERT_TELEGRAM_TOKEN }}
+          CHAT: ${{ secrets.ALERT_TELEGRAM_CHAT }}
+          CHECK: ${{ needs.check.result }}
+          INTEGRACION: ${{ needs.integracion.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          QUIEN: ${{ github.actor }}
+          COMMIT: ${{ github.event.head_commit.message }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
+            echo "::warning::Sin ALERT_TELEGRAM_TOKEN / ALERT_TELEGRAM_CHAT en los secretos del repo: no se avisa."
+            exit 0
+          fi
+          TEXTO=$(printf '🔴 [pruebas] Falló el despliegue de develop\nTipos y build: %s · Integración: %s · Despliegue: %s\nPor: %s — %s\n%s' \
+            "$CHECK" "$INTEGRACION" "$DEPLOY" "$QUIEN" "${COMMIT%%$'\n'*}" "$URL")
+          curl -sf -o /dev/null "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT}" --data-urlencode "text=${TEXTO}" --data "disable_web_page_preview=true"
