@@ -1,15 +1,36 @@
 # Plan: pruebas automáticas y despliegue automático a pruebas
 
-Estado: **por empezar** (acordado el 2026-12-18, se arranca después de la reunión de avances).
+Estado: **fase 1 hecha** (2026-12-19). Fases 2 y 3 por empezar.
 
-## Cómo está hoy
+## Cómo correr las pruebas
+
+```
+npm test                    # unitarias (segundos, sin servicios)
+npm run test:integracion    # integración: necesita Docker; ~1 min con las imágenes ya bajadas
+```
+
+- `scripts/pruebas-integracion.sh` levanta Supabase local (`tests/supabase`, solo Postgres, PostgREST, GoTrue y Kong), borra la base, carga **todas** las migraciones y semillas con `db:bundle` (como un proyecto nuevo) y corre Vitest.
+- Vitest (`tests/integracion/setup-global.ts`) arranca el Worker con `wrangler dev` contra esa base y simula Wompi, Resend y Telegram (`tests/integracion/simuladores.ts`). Las llaves de `tests/integracion/entorno.ts` son de mentira.
+- Si algo falla, el log del Worker queda en `tests/.tmp/wrangler-dev.log` (en CI se sube como artefacto).
+- Se puede repetir sin limpiar: cada prueba crea sus propios productos y usa una IP distinta.
+- Se comprobó que detectan errores: con la validación de firma del webhook rota a propósito, fallan 2 pruebas.
+
+## Antes de la fase 1
 
 - `.github/workflows/deploy.yml`: cada push o PR a `develop` corre `npm run lint` (tipos de la app y del Worker) y `npm run build`. Desplegar a https://pruebas.onetrueinc.com es manual (Actions → Run workflow → escribir `desplegar`).
 - No hay pruebas automáticas en el repo. Las que se hicieron (panel 38/38, conciliación 23/23, webhook, Resend, órdenes concurrentes) se corrieron a mano y sus scripts no quedaron versionados. Solo están las pruebas de carga en `infra/carga/`.
 
-## Fase 1. Pruebas en cada push y PR (sin secretos)
+## Fase 1. Pruebas en cada push y PR (sin secretos) — HECHA
 
-Corren en GitHub Actions; no tocan Supabase ni Wompi reales.
+Corren en GitHub Actions (jobs "Tipos y build" y "Pruebas de integración" de `deploy.yml`); no tocan Supabase ni Wompi reales. El despliegue manual ahora exige que pasen. 10 unitarias + 44 de integración:
+
+- `tests/unit/correos.test.ts`: `esc()` y que ninguna plantilla saque datos del comprador sin escapar.
+- `tests/integracion/tienda.test.ts`: catálogo, precio y envío del servidor, reserva de stock, última unidad con 8 pedidos al tiempo, preventa llena, Idempotency-Key, validaciones, origen ajeno, campo trampa, límite por IP, reserva vencida, pedido sin datos personales.
+- `tests/integracion/pagos.test.ts`: firma de integridad, referencia por intento, aprobado (stock, correo al cliente y aviso de venta), transacción de otro pedido, rechazo y reintento, PSE pendiente que no vence, monto distinto, conciliación por cron (webhook perdido).
+- `tests/integracion/webhooks.test.ts`: Wompi válido, repetido (un pago, un correo), firma falsa (401 + alerta), evento manipulado, referencia ajena, evento de producción, monto distinto, anulación con stock de vuelta; Resend (Svix) válido, otro secreto, firma vieja.
+- `tests/integracion/seguridad.test.ts`: la llave publicable no llama funciones ni lee tablas; sesiones del panel (sin sesión, inventada, desactivado, vencida, inactiva, cerrada); escalera de roles; anti-CSRF del panel; contadores de la 0014 cuadran.
+
+Lo que se había planeado (diferencias: las firmas se prueban contra el Worker real en vez de aisladas; el modo solo tienda se cubre compilándolo en CI; la base es el Supabase local completo, con GoTrue y PostgREST, en vez de un Postgres suelto):
 
 1. **Unitarias (Vitest)**
    - Firma de integridad de Wompi (`SHA256(referencia + centavos + moneda + expiración + secreto)`).
