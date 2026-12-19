@@ -16,7 +16,8 @@ import { useI18n } from "@/shared/providers/I18nProvider";
 import { skuInfo } from "@/features/shop/data/merch";
 import { DEPARTMENTS, productBySku } from "@/features/shop/data/shop";
 import { fmtMoney, href, tx } from "@/shared/lib/format";
-import { createShopOrder, sellable } from "../lib/api";
+import { createShopOrder, feeGross, sellable, usdTotal } from "../lib/api";
+import { PayPalPay } from "./PayPalPay";
 import { useTurnstile } from "@/features/checkout/lib/turnstile";
 import { demoShopOrder } from "../lib/demo";
 import { CART_MAX_QTY, cart, useCart } from "../lib/cart";
@@ -53,6 +54,7 @@ export function CartView() {
   const [left, setLeft] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
   const [demoPaid, setDemoPaid] = useState<Order | null>(null);
   useEffect(() => setMounted(true), []);
 
@@ -78,19 +80,29 @@ export function CartView() {
       window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
       return;
     }
-    setPaying(true); setApiError(null);
+    setPaying(true); setApiError(null); setPayError(null);
     try {
       const p = await startPayment(order.id);
       const resultUrl = `${window.location.origin}${href(lang, "tienda/pedido")}?orden=${order.id}`;
       await openWompi(p, resultUrl);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "widget";
-      setApiError(c.errors[code] ?? c.errors.server);
-      if (code === "expired" || code === "attempts") { setOrder(null); setEditing(true); pendingOrder.clear(); }
+      const msg = c.errors[code] ?? c.errors.server;
+      // Reserva vencida o sin intentos: se vuelve al carrito con el aviso arriba; lo demás, junto al botón
+      if (code === "expired" || code === "attempts") { setApiError(msg); setOrder(null); setEditing(true); pendingOrder.clear(); }
+      else setPayError(msg);
     } finally {
       setPaying(false);
     }
   };
+
+  // Total en dólares para PayPal, con las tallas del pedido ya creado (null = sin PayPal)
+  const usd = useMemo(() => order
+    ? usdTotal(catalog, order.items.filter((i) => i.sku).map((i) => ({ sku: i.sku as string, qty: i.qty })), order.shipping_method, order.shipping_cop ?? 0)
+    : null, [catalog, order]);
+  const paypalOn = !!catalog?.paypal && usd !== null;
+  // Wompi: total + tarifa de pago, en pesos enteros (la cifra final la fija el servidor al abrir el pago)
+  const wompiTotal = order ? feeGross(catalog?.fees?.wompi, order.total_cop * 100, 100) / 100 : 0;
 
   const methods = catalog?.shipping ?? [];
   const method = methods.find((m) => m.code === ship.method) ?? methods[0];
@@ -216,22 +228,49 @@ export function CartView() {
       <div className={co.grid}>
         <div className={co.main}>
           {live && order ? (
-            <section>
-              <div className={co.result}>
-                <div className={`${co.resIcon} ${co.wait}`}>⏱</div>
-                <h2>{expired ? c.holdExpired : c.orderReady}</h2>
-                <div className={co.orderNo}>{c.order} <b>{order.number}</b> · {fmtMoney(order.total_cop)}</div>
-                {!expired && <p>{c.orderReadySub}</p>}
-              </div>
-              <div className={co.actions}>
-                <button type="button" className="btn btn-outline" onClick={() => { setEditing(true); if (expired) { setOrder(null); pendingOrder.clear(); } }}>← {c.edit}</button>
-                {!expired && (
-                  <button type="button" className="btn btn-red" onClick={pay} disabled={paying} aria-busy={paying}>
-                    🔒 {paying ? c.paying : `${c.pay} ${fmtMoney(order.total_cop)}`}
-                  </button>
-                )}
-              </div>
-              {!expired && <p className="muted small" style={{ textAlign: "right", marginTop: 12 }}>{c.secure}</p>}
+            <section className={s.pay}>
+              {!expired && <button type="button" className={s.payBack} onClick={() => { setEditing(true); if (expired) { setOrder(null); pendingOrder.clear(); } }}>← {c.edit}</button>}
+              <p className={s.payEyebrow}>{c.order} <b>{order.number}</b></p>
+              <h2 className={s.payTitle}>{expired ? c.expiredTitle : c.choosePay}</h2>
+              <p className={s.payLead}>{expired ? c.holdExpired : c.payLead}</p>
+              {expired && (
+                <button type="button" className={`btn btn-dark ${s.payRetry}`} onClick={() => { setEditing(true); setOrder(null); pendingOrder.clear(); }}>{c.backToCart}</button>
+              )}
+
+              {!expired && (
+                <>
+                  <div className={s.options}>
+                    <article className={s.option}>
+                      <p className={s.optTag}>{c.wompiTag}</p>
+                      <div className={s.optHead}>
+                        <h3>Wompi</h3>
+                        <b>{fmtMoney(wompiTotal)}</b>
+                      </div>
+                      <dl className={s.optBreak}>
+                        <div><dt>{c.orderLine}</dt><dd>{fmtMoney(order.total_cop)}</dd></div>
+                        <div><dt>{c.feeLine}</dt><dd>{fmtMoney(wompiTotal - order.total_cop)}</dd></div>
+                      </dl>
+                      <p className={s.optNote}>{c.wompiNote}</p>
+                      <button type="button" className={`btn btn-red ${s.optBtn}`} onClick={pay} disabled={paying} aria-busy={paying}>
+                        {paying ? c.paying : <>{c.payWith} <span className={s.wompiMark} role="img" aria-label="Wompi" /></>}
+                      </button>
+                      <div className={s.optMsgs}>{payError && <p className={s.optError} role="alert">{payError}</p>}</div>
+                    </article>
+
+                    {paypalOn && (
+                      <PayPalPay
+                        orderId={order.id} clientId={catalog!.paypal!.clientId} usdCents={usd!} fee={catalog?.fees?.paypal} lang={lang} c={c}
+                        onPaid={() => {
+                          cart.clear(); pendingOrder.clear();
+                          window.location.assign(`${href(lang, "tienda/pedido")}?orden=${order.id}`);
+                        }}
+                        onFatal={(msg) => { setApiError(msg); setOrder(null); setEditing(true); pendingOrder.clear(); }}
+                      />
+                    )}
+                  </div>
+                  <p className={s.paySecure}>{c.feeNote} {paypalOn ? c.secureBoth : c.secure}</p>
+                </>
+              )}
             </section>
           ) : (
             <form onSubmit={submit} noValidate>
@@ -345,6 +384,7 @@ export function CartView() {
               <span>{c.total}</span>
               <b>{fmtMoney(live && order ? order.total_cop : total)}</b>
             </div>
+            {CHECKOUT_LIVE && <p className={s.sumFee}>{c.feeLater}</p>}
           </div>
         </aside>
       </div>

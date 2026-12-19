@@ -16,6 +16,7 @@ import { productBySku } from "@/features/shop/data/shop";
 import { skuLabel } from "../lib/label";
 import { fmtMoney, href, tx } from "@/shared/lib/format";
 import { cart } from "../lib/cart";
+import { fmtMinor } from "../lib/api";
 import { SHOP_COPY } from "../copy/shop";
 import co from "@/features/checkout/components/checkout.module.css";
 
@@ -104,7 +105,15 @@ export function OrderResult() {
                 </div>
               ))}
               <div className={co.line}><span>{c.shippingLine}</span><b>{order.shipping_cop ? fmtMoney(order.shipping_cop) : c.free}</b></div>
-              <div className={`${co.line} ${co.totalLine}`}><span>{c.total}</span><b>{fmtMoney(order.total_cop)}</b></div>
+              {order.payment?.fee_minor && order.payment.amount_minor != null ? (
+                <>
+                  <div className={co.line}><span>{c.orderLine}</span><b>{fmtMoney(order.total_cop)}</b></div>
+                  <div className={co.line}><span>{c.feeLine}</span><b>{fmtMinor(order.payment.fee_minor, order.payment.currency)}</b></div>
+                  <div className={`${co.line} ${co.totalLine}`}><span>{c.paidTotal}</span><b>{fmtMinor(order.payment.amount_minor, order.payment.currency)}</b></div>
+                </>
+              ) : (
+                <div className={`${co.line} ${co.totalLine}`}><span>{c.total}</span><b>{fmtMoney(order.total_cop)}</b></div>
+              )}
             </div>
           )}
 

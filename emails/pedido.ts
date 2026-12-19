@@ -27,6 +27,8 @@ export interface MailOrder {
   needs_review: boolean;
   preorder: boolean;
   items: { name: string; sku: string; size: string | null; qty: number; unit_price_cop: number }[];
+  /** Pago aprobado: monto real cobrado y tarifa de pago (puede ser en USD con PayPal) */
+  paid?: { provider: string; currency: "COP" | "USD"; amount_minor: number | null; fee_minor: number } | null;
 }
 export interface Mail { subject: string; html: string; text: string }
 
@@ -37,6 +39,16 @@ const MONO = "'SFMono-Regular',Consolas,Menlo,monospace";
 const INSTAGRAM = "https://www.instagram.com/onetrue.inc/";
 
 const cop = (n: number) => "$" + n.toLocaleString("es-CO") + " COP";
+/** Monto en centavos de su moneda: COP sin decimales, USD con dos */
+const money = (minor: number, currency: string) =>
+  currency === "USD" ? `US$ ${(minor / 100).toFixed(2)}` : cop(Math.round(minor / 100));
+const PROVIDER: Record<string, string> = { wompi: "Wompi", paypal: "PayPal" };
+/** Si el comprador pagó una tarifa de pago, las líneas "Tarifa de pago" y "Total pagado" */
+const feeRows = (o: MailOrder) => {
+  const p = o.paid;
+  if (!p || !p.fee_minor || p.amount_minor == null) return null;
+  return { fee: money(p.fee_minor, p.currency), total: money(p.amount_minor, p.currency), via: PROVIDER[p.provider] ?? p.provider };
+};
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const first = (name: string) => esc((name || "").trim().split(/\s+/)[0] || "");
 const address = (o: MailOrder) => (o.ship_to ? [o.ship_to.address, o.ship_to.details, o.ship_to.city, o.ship_to.department].filter(Boolean).join(", ") : "Recoges en One True");
@@ -100,7 +112,13 @@ function itemsTable(o: MailOrder): string {
   }).join("");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px">${rows}
 <tr><td style="padding:12px 0 4px;font-family:${BODY};font-size:14px;color:${BRAND.mid}">Envío</td><td align="right" style="padding:12px 0 4px;font-family:${BODY};font-size:14px;color:${BRAND.mid}">${o.shipping_cop ? cop(o.shipping_cop) : "Gratis"}</td></tr>
-<tr><td style="padding:6px 0;font-family:${DISPLAY};font-size:22px;font-weight:800;text-transform:uppercase">Total</td><td align="right" style="padding:6px 0;font-family:${DISPLAY};font-size:22px;font-weight:800">${cop(o.total_cop)}</td></tr></table>`;
+${(() => {
+  const f = feeRows(o);
+  const small = (label: string, value: string) => `<tr><td style="padding:4px 0;font-family:${BODY};font-size:14px;color:${BRAND.mid}">${esc(label)}</td><td align="right" style="padding:4px 0;font-family:${BODY};font-size:14px;color:${BRAND.mid}">${esc(value)}</td></tr>`;
+  const big = (label: string, value: string) => `<tr><td style="padding:6px 0;font-family:${DISPLAY};font-size:22px;font-weight:800;text-transform:uppercase">${esc(label)}</td><td align="right" style="padding:6px 0;font-family:${DISPLAY};font-size:22px;font-weight:800">${esc(value)}</td></tr>`;
+  if (!f) return big("Total", cop(o.total_cop));
+  return small("Pedido", cop(o.total_cop)) + small(`Tarifa de pago (${f.via})`, f.fee) + big("Total pagado", f.total);
+})()}</table>`;
 }
 
 /** Bloque "A dónde va": borde rojo a la izquierda */
@@ -114,7 +132,8 @@ const button = (label: string, url: string) => `<table role="presentation" cellp
 
 const itemsText = (o: MailOrder) =>
   o.items.map((i) => { const v = variant(i); return `- ${i.name}${v ? ` (${v})` : ""} x${i.qty}: ${cop(i.unit_price_cop * i.qty)}`; }).join("\n") +
-  `\nEnvío: ${o.shipping_cop ? cop(o.shipping_cop) : "Gratis"}\nTotal: ${cop(o.total_cop)}`;
+  `\nEnvío: ${o.shipping_cop ? cop(o.shipping_cop) : "Gratis"}` +
+  ((f) => f ? `\nPedido: ${cop(o.total_cop)}\nTarifa de pago (${f.via}): ${f.fee}\nTotal pagado: ${f.total}` : `\nTotal: ${cop(o.total_cop)}`)(feeRows(o));
 
 /** Al comprador, cuando el pago queda aprobado */
 export function orderPaid(o: MailOrder): Mail {

@@ -25,3 +25,48 @@
   .line img { width: 64px; height: 64px; }
   .line > :nth-child(3), .line > :nth-child(4) { grid-column: 2; justify-self: start; text-align: left; }
 }
+
+/* ---------- Paso de pago: elegir medio ---------- */
+.pay { display: grid; justify-items: start; padding-top: 4px; }
+.payBack { color: var(--mid); font-size: 14px; font-weight: 700; padding: 6px 0; margin-bottom: 22px; transition: color .15s ease; }
+@media (hover: hover) and (pointer: fine) { .payBack:hover { color: var(--black); } }
+.payEyebrow { margin: 0 0 10px; font: 600 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: .12em; color: var(--mid); }
+.payEyebrow b { color: var(--black); letter-spacing: .06em; margin-left: 4px; }
+.payTitle { margin: 0; font-size: clamp(38px, 5vw, 60px); font-weight: 800; line-height: .95; }
+.payLead { margin: 14px 0 0; color: #444; max-width: 46ch; }
+.payRetry { margin-top: 28px; }
+.pay > .payEyebrow:first-child { margin-top: 8px; }
+
+.options { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 32px; }
+/* Cada tarjeta ocupa 6 filas del padre (subgrid): etiqueta, título, desglose, nota, botón y mensajes quedan
+   alineados entre Wompi y PayPal aunque uno muestre un error */
+.option { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; align-content: start; background: var(--white); border: 2px solid var(--gray-2); padding: 22px; min-width: 0; }
+.optTag { margin: 0 0 12px; font: 600 12px/1 var(--font-display); text-transform: uppercase; letter-spacing: .14em; color: var(--mid); }
+.optHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.optHead h3 { margin: 0; font: 800 30px/1 var(--font-display); text-transform: uppercase; }
+.optHead b { font: 800 24px/1 var(--font-display); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Desglose: pedido + tarifa de pago, a la vista antes del botón */
+.optBreak { margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--gray-2); display: grid; gap: 4px; }
+.optBreak div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #555; }
+.optBreak dt, .optBreak dd { margin: 0; }
+.optBreak dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.optNote { margin: 12px 0 22px; color: #555; font-size: 15px; }
+.optBtn { width: 100%; align-self: end; }
+/* Logo oficial de Wompi (manual de uso digital) como máscara: toma el color del texto del botón */
+.wompiMark { display: inline-block; width: 74px; height: 17px; background: currentColor;
+  -webkit-mask: url(/pagos/wompi.svg) center / contain no-repeat; mask: url(/pagos/wompi.svg) center / contain no-repeat; transform: translateY(-1px); }
+.ppSlot { display: grid; align-self: end; width: 100%; min-height: 52px; background: var(--gray); transition: background-color .2s ease-out; }
+.ppSlot[data-ready="true"] { background: transparent; }
+.ppSlot > * { opacity: 0; transition: opacity .2s ease-out; }
+.ppSlot[data-ready="true"] > * { opacity: 1; }
+.optMsgs:empty { display: none; }
+.optStatus, .optError { margin: 12px 0 0; font-size: 14px; font-weight: 600; }
+.optStatus { color: var(--mid); }
+.optError { color: #8a0e14; background: #fdecec; border-left: 3px solid var(--red); padding: 9px 12px; }
+.paySecure { margin: 16px 0 0; color: var(--mid); font-size: 13px; max-width: 70ch; }
+.sumFee { margin: 10px 0 0; color: var(--mid); font-size: 13px; }
+
+@media (max-width: 560px) {
+  .option { padding: 18px; }
+  .optHead h3 { font-size: 26px; }
+}

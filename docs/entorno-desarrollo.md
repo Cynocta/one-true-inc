@@ -33,6 +33,14 @@ Separado de producción en todo: otro Worker (`onetrue-develop`), otra base, lla
 
 > Más adelante, cuando haya migraciones nuevas (por ejemplo la 0008): `npm run db:bundle -- --desde 0008` y pegar `supabase/.bundle/desde-0008.sql`.
 
+### PayPal sandbox
+
+1. **Llaves** (PayPal Developer → Apps & Credentials → Sandbox): cargarlas en el Worker de pruebas, cada una con su comando (piden el valor sin mostrarlo):
+   `npx wrangler secret put PAYPAL_CLIENT_ID` y `npx wrangler secret put PAYPAL_CLIENT_SECRET`.
+2. **Webhook**: en la misma app → Sandbox Webhooks → Add webhook con la URL `https://pruebas.onetrueinc.com/api/paypal/webhook` y los eventos `PAYMENT.CAPTURE.COMPLETED`, `.PENDING`, `.DENIED`, `.REFUNDED`, `.REVERSED`. Copiar el **Webhook ID** y cargarlo con `npx wrangler secret put PAYPAL_WEBHOOK_ID`.
+3. **Precios en USD**: pegar `supabase/pruebas/precios-usd-ejemplo.sql` en el SQL Editor del proyecto de **pruebas**. Sin precio en USD no aparece el botón.
+4. Comprobación: `/api/health` dice `"paypal": true` y en el carrito, después de "Continuar al pago", aparece el botón de PayPal debajo del de Wompi. Para pagar se usa una cuenta *Personal* de sandbox (PayPal Developer → Sandbox accounts).
+
 ### 2. Wompi sandbox
 En el panel de Wompi, **Desarrolladores**, ambiente de **pruebas**:
 - Llave pública `pub_test_…`, llave privada `prv_test_…` (solo para la conciliación), secreto de integridad `test_integrity_…` y secreto de eventos `test_events_…`.
