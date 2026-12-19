@@ -19,32 +19,37 @@ interface Props {
   lang: "es" | "en";
   c: ShopCopy;
   onPaid: (order: ServerOrder) => void;
-  onError: (message: string, code: string) => void;
+  /** Reserva vencida o sin intentos: el carrito vuelve a empezar */
+  onFatal: (message: string) => void;
 }
 
-export function PayPalPay({ orderId, clientId, usdCents, lang, c, onPaid, onError }: Props) {
+const FATAL = new Set(["expired", "attempts"]);
+
+export function PayPalPay({ orderId, clientId, usdCents, lang, c, onPaid, onFatal }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   // Los callbacks del SDK se crean una vez: leen siempre la última versión de las props
-  const latest = useRef({ onPaid, onError, c });
-  latest.current = { onPaid, onError, c };
+  const latest = useRef({ onPaid, onFatal, c });
+  latest.current = { onPaid, onFatal, c };
 
   useEffect(() => {
     let closed = false;
     let buttons: { close: () => Promise<void> } | null = null;
     const msg = (code: string) => latest.current.c.errors[code as keyof ShopCopy["errors"]] ?? latest.current.c.errors.paypal;
+    const fail = (code: string) => (FATAL.has(code) ? latest.current.onFatal(msg(code)) : setError(msg(code)));
 
     loadPayPal(clientId, lang).then((paypal) => {
       if (closed || !box.current) return;
       const b = paypal.Buttons({
-        style: { layout: "horizontal", color: "black", shape: "rect", label: "paypal", height: 48, tagline: false },
+        style: { layout: "horizontal", color: "white", shape: "rect", label: "paypal", height: 52, tagline: false },
         createOrder: async () => {
+          setError(null);
           try { return (await createPayPalOrder(orderId)).id; }
           catch (err) {
-            const code = err instanceof ApiError ? err.code : "paypal";
-            latest.current.onError(msg(code), code);
+            fail(err instanceof ApiError ? err.code : "paypal");
             throw err;
           }
         },
@@ -53,12 +58,11 @@ export function PayPalPay({ orderId, clientId, usdCents, lang, c, onPaid, onErro
           try {
             const order = await capturePayPal(orderId, data.orderID);
             if (order.status === "paid") latest.current.onPaid(order);
-            else latest.current.onError(msg("paypal_declined"), "paypal_declined");
+            else fail("paypal_declined");
           } catch (err) {
             // Tarjeta rechazada dentro de PayPal: se reabre la ventana para elegir otra
             if (err instanceof ApiError && err.status === 402) return actions.restart();
-            const code = err instanceof ApiError ? err.code : "paypal";
-            latest.current.onError(msg(code), code);
+            fail(err instanceof ApiError ? err.code : "paypal");
           } finally {
             setCapturing(false);
           }
@@ -77,11 +81,18 @@ export function PayPalPay({ orderId, clientId, usdCents, lang, c, onPaid, onErro
   if (failed) return null;
 
   return (
-    <div className={s.paypal}>
-      <p className={s.paypalOr}><span>{c.paypalOr}</span></p>
-      <p className={s.paypalNote}>{c.paypalNote} <b>{fmtUsd(usdCents)}</b></p>
-      <div ref={box} className={s.paypalBtn} data-ready={ready} aria-busy={!ready || capturing} />
-      {capturing && <p className={s.paypalNote} role="status">{c.paypalCapturing}</p>}
-    </div>
+    <article className={s.option}>
+      <p className={s.optTag}>{c.paypalTag}</p>
+      <div className={s.optHead}>
+        <h3>PayPal</h3>
+        <b>{fmtUsd(usdCents)}</b>
+      </div>
+      <p className={s.optNote}>{c.paypalNote}</p>
+      <div ref={box} className={s.ppSlot} data-ready={ready} aria-busy={!ready || capturing} />
+      <div className={s.optMsgs}>
+        {capturing && <p className={s.optStatus} role="status">{c.paypalCapturing}</p>}
+        {error && <p className={s.optError} role="alert">{error}</p>}
+      </div>
+    </article>
   );
 }
