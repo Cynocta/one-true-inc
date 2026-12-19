@@ -1,6 +1,6 @@
 # Plan: pruebas automáticas y despliegue automático a pruebas
 
-Estado: **fase 1 hecha** (2026-12-19). Fases 2 y 3 por empezar.
+Estado: **fases 1 y 2 hechas, fase 3 en parte** (2026-12-19). Falta Playwright (tarea de Mateo).
 
 ## Cómo correr las pruebas
 
@@ -50,14 +50,31 @@ Lo que se había planeado (diferencias: las firmas se prueban contra el Worker r
 
 Build en los dos modos (normal y `tienda`) para que ninguno se rompa.
 
-## Fase 2. Despliegue automático a pruebas
+## Fase 2. Despliegue automático a pruebas — HECHA
+
+Quedó en `deploy.yml` (job "Desplegar entorno de pruebas"), al mezclar a `develop`: migraciones de pruebas con `scripts/migrar-pruebas.sh` → build → `wrangler deploy` → prueba de humo. El job "Avisar a Telegram si falló" manda el mensaje. Probado en local: línea base, 0015 omitida, solo aplica las nuevas, no repite, una migración rota se revierte entera y no queda registrada, y se niega a correr contra producción.
+
+Para que quede completa faltan tres secretos del repo que solo puede cargar alguien con las llaves: `PRUEBAS_DB_URL` (sin él, un push con migraciones nuevas se detiene), `ALERT_TELEGRAM_TOKEN` y `ALERT_TELEGRAM_CHAT` (sin ellos no avisa). Ver `docs/entorno-desarrollo.md`.
+
+Lo planeado:
 
 - Push a `develop` → si la fase 1 pasa, despliega solo a `onetrue-develop`. Se mantiene el botón manual.
 - **Migraciones**: el workflow aplica solo las pendientes en el Supabase Cloud de pruebas (`rtaflovadzoanspemxbh`), con una tabla que registre cuáles ya se aplicaron, antes de desplegar el Worker. Producción (VPS) sigue a mano.
 - Si algo falla → aviso al grupo de Telegram "OneTrue · Alertas".
 - `main` no se toca.
 
-## Fase 3. Revisión después de desplegar
+## Fase 3. Revisión después de desplegar — HUMO HECHO, PLAYWRIGHT PENDIENTE
+
+`scripts/humo-pruebas.sh` corre después de cada despliegue. Revisa:
+- que ya se sirva el commit nuevo (`/version.txt`);
+- que `/api/health` diga que la base responde y que están las llaves de Wompi;
+- que el catálogo tenga productos;
+- que `/`, `/es/tienda/` y `/admin/` respondan 200 con noindex;
+- que el panel sin sesión dé 401 y que el webhook solo acepte POST.
+
+Solo lee, unas 10 solicitudes. No manda un webhook sin firma porque dispararía una alerta real.
+
+Lo planeado:
 
 - Humo: `/api/health`, `/api/shop/catalog`, que carguen tienda y panel.
 - Playwright (`e2e/`, tarea de Mateo) contra pruebas.onetrueinc.com: compra con tarjeta `4242…` en sandbox, agotados, preventa llena, reserva vencida.

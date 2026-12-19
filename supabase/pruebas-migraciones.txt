@@ -1,0 +1,28 @@
+# Migraciones en el Supabase Cloud de PRUEBAS (rtaflovadzoanspemxbh) — lo lee scripts/migrar-pruebas.sh.
+# Nunca aplica nada en producción (Supabase del VPS).
+#
+# base NNNN    ya estaba aplicada a mano antes de que existiera el registro automático
+#              (tabla onetrue.migraciones_aplicadas). Solo se usa la primera vez, con la tabla vacía.
+# omitir NNNN  no se aplica sola aunque esté en supabase/migrations (se quita de aquí para aplicarla)
+#
+# Todo lo que esté en supabase/migrations y no aparezca aquí ni en la tabla se aplica en el
+# siguiente despliegue, en orden, cada una en su propia transacción.
+
+base 0001
+base 0002
+base 0003
+base 0004
+base 0005
+base 0006
+base 0007
+base 0008
+base 0009
+base 0010
+base 0011
+base 0012
+base 0013
+base 0014
+base 0016
+
+# PayPal y varias monedas: no se aplica en ninguna base hasta que entre PayPal (docs/plan-paypal.md)
+omitir 0015
