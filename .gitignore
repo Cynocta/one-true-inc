@@ -10,3 +10,7 @@ next-env.d.ts
 .dev.vars
 supabase/.bundle
 emails/.preview
+tests/.tmp
+tests/supabase/supabase/.temp
+tests/supabase/supabase/.branches
+supabase/.temp

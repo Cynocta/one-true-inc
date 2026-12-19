@@ -12,7 +12,10 @@
     "cf-types": "wrangler types worker/worker-configuration.d.ts",
     "db:bundle": "node scripts/sql-bundle.mjs",
     "emails:preview": "node scripts/emails-preview.mjs",
-    "panel:demo": "node scripts/panel-demo.mjs"
+    "panel:demo": "node scripts/panel-demo.mjs",
+    "test": "vitest run --project unit",
+    "test:unit": "vitest run --project unit",
+    "test:integracion": "bash scripts/pruebas-integracion.sh"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -24,10 +27,13 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "pg": "^8.23.1",
     "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
     "wrangler": "^4.152.0"
   }
 }
