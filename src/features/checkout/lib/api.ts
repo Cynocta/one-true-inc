@@ -28,7 +28,11 @@ export interface ServerOrder {
   fees_cop: number;
   total_cop: number;
   kind?: "tickets" | "shop";
-  payment?: { status: "pending" | "approved" | "declined" | "voided" | "error"; method: string | null; at: string } | null;
+  payment?: {
+    status: "pending" | "approved" | "declined" | "voided" | "error"; method: string | null; at: string;
+    /** Lo cobrado de verdad: moneda, monto y tarifa de pago (centavos) */
+    provider?: string; currency?: "COP" | "USD"; amount_minor?: number | null; fee_minor?: number;
+  } | null;
   shipping_method?: string | null;
   shipping_cop?: number;
   items: { zone: string | null; unit: string | null; addon: string | null; product?: string | null; sku?: string | null; size?: string | null; qty: number; unit_price_cop: number }[];

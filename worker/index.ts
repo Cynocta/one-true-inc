@@ -617,7 +617,7 @@ async function startPayment(req: Request, id: string, env: Env): Promise<Respons
   const r = await rpc(env, "checkout_start_payment", { p_id: id });
   if (!r.ok) return dbError(env, r, "checkout_start_payment");
   const p = (await r.json()) as {
-    reference: string; amount_in_cents: number; currency: string; expires_at: string; kind: string; number: string;
+    reference: string; amount_in_cents: number; fee_in_cents?: number; currency: string; expires_at: string; kind: string; number: string;
     customer: Record<string, string | null>; ship_to: Record<string, string | null> | null;
   } | null;
   if (!p) return json({ error: "not_found" }, 404);
@@ -630,6 +630,7 @@ async function startPayment(req: Request, id: string, env: Env): Promise<Respons
     publicKey: env.WOMPI_PUBLIC_KEY,
     reference: p.reference,
     amountInCents: p.amount_in_cents,
+    feeInCents: p.fee_in_cents ?? 0,
     currency: p.currency,
     expirationTime,
     signature: { integrity },

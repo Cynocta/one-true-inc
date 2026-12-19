@@ -69,6 +69,13 @@ export function iniciarSimuladores(port: number): Promise<http.Server> {
         const rid = String(req.headers["paypal-request-id"] ?? "");
         const prev = rid && ppByRequest.get(rid);
         if (prev) return send(200, ppView(ppOrders.get(prev)!));
+        // Como la API real: el desglose tiene que sumar el total (si no, AMOUNT_MISMATCH)
+        const amount = (body as { purchase_units?: { amount?: { value?: string; breakdown?: Record<string, { value?: string }> } }[] })
+          .purchase_units?.[0]?.amount;
+        if (amount?.breakdown) {
+          const suma = Object.values(amount.breakdown).reduce((t, x) => t + Math.round(Number(x?.value ?? 0) * 100), 0);
+          if (suma !== Math.round(Number(amount.value) * 100)) return ppErr(422, "AMOUNT_MISMATCH");
+        }
         const o: PPOrder = { id: ppId("PPCI"), status: "CREATED", body, capturas: 0 };
         ppOrders.set(o.id, o);
         if (rid) ppByRequest.set(rid, o.id);

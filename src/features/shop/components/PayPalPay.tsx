@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, capturePayPal, createPayPalOrder, loadPayPal } from "@/features/checkout/lib/paypal";
 import type { ServerOrder } from "@/features/checkout/lib/api";
-import { fmtUsd } from "../lib/api";
+import { feeGross, fmtUsd, type PaymentFee } from "../lib/api";
 import type { ShopCopy } from "../copy/shop";
 import s from "./shop.module.css";
 
@@ -16,6 +16,8 @@ interface Props {
   orderId: string;
   clientId: string;
   usdCents: number;
+  /** Tarifa de pago de PayPal (se suma al total en dólares) */
+  fee?: PaymentFee;
   lang: "es" | "en";
   c: ShopCopy;
   onPaid: (order: ServerOrder) => void;
@@ -25,7 +27,8 @@ interface Props {
 
 const FATAL = new Set(["expired", "attempts"]);
 
-export function PayPalPay({ orderId, clientId, usdCents, lang, c, onPaid, onFatal }: Props) {
+export function PayPalPay({ orderId, clientId, usdCents, fee, lang, c, onPaid, onFatal }: Props) {
+  const total = feeGross(fee, usdCents, 1);
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -85,8 +88,12 @@ export function PayPalPay({ orderId, clientId, usdCents, lang, c, onPaid, onFata
       <p className={s.optTag}>{c.paypalTag}</p>
       <div className={s.optHead}>
         <h3>PayPal</h3>
-        <b>{fmtUsd(usdCents)}</b>
+        <b>{fmtUsd(total)}</b>
       </div>
+      <dl className={s.optBreak}>
+        <div><dt>{c.orderLine}</dt><dd>{fmtUsd(usdCents)}</dd></div>
+        <div><dt>{c.feeLine}</dt><dd>{fmtUsd(total - usdCents)}</dd></div>
+      </dl>
       <p className={s.optNote}>{c.paypalNote}</p>
       <div ref={box} className={s.ppSlot} data-ready={ready} aria-busy={!ready || capturing} />
       <div className={s.optMsgs}>

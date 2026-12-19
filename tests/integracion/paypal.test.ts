@@ -8,7 +8,9 @@ import { SECRETS } from "./entorno";
 
 // Envío nacional: 15 USD (en pesos son 15.000)
 beforeAll(() => sql("update onetrue.shipping_methods set price_usd_cents = 1500 where code = 'nacional'"));
-afterAll(() => pool.end());
+// Este archivo prueba el flujo sin tarifa de pago (la tarifa la cubre tarifa.test.ts)
+beforeAll(() => sql("update onetrue.payment_fees set active = false"));
+afterAll(async () => { await sql("update onetrue.payment_fees set active = true"); await pool.end(); });
 beforeEach(() => limpiarSimuladores());
 
 /** Pedido de 2 camisetas a 30 USD + envío 15 USD = 75 USD */
@@ -36,12 +38,17 @@ const eventoCaptura = (tipo: string, resource: Record<string, unknown>) => ({
 describe("catálogo e inicio", () => {
   it("el catálogo trae el client id del botón y los precios en USD", async () => {
     const sku = await productoDePrueba({ usd: 3000 });
-    const r = await api("/api/shop/catalog");
+    // El catálogo tiene caché de 10 s: esperar a que aparezca el producto recién creado
+    const data = await esperar(async () => {
+      const d = (await api("/api/shop/catalog")).data;
+      return d.products.some((p: any) => p.variants.some((x: any) => x.sku === sku)) && d;
+    }, 15000);
+    const r = { data };
     expect(r.data.paypal).toEqual({ clientId: SECRETS.PAYPAL_CLIENT_ID });
     const v = r.data.products.flatMap((p: any) => p.variants).find((x: any) => x.sku === sku);
     expect(v.price_usd_cents).toBe(3000);
     expect(r.data.shipping.find((m: any) => m.code === "nacional").price_usd_cents).toBe(1500);
-  });
+  }, 20000);
 
   it("congela el monto en USD y crea la orden de PayPal sin pedir otra dirección", async () => {
     const { orden } = await pedidoUsd();

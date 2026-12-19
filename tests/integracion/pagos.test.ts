@@ -1,12 +1,14 @@
 /** Pagos con Wompi (simulado): firma de integridad, verificación de la transacción, correos y reintentos. */
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   alertasDesde, api, crearPedido, dispararCron, esperar, iniciarPago, limpiarSimuladores, pool, productoDePrueba,
   registro, sha256, sql, stock, transaccion, wompiTiene,
 } from "./ayudas";
 import { SECRETS } from "./entorno";
 
-afterAll(() => pool.end());
+// Este archivo prueba el flujo sin tarifa de pago (la tarifa la cubre tarifa.test.ts)
+beforeAll(() => sql("update onetrue.payment_fees set active = false"));
+afterAll(async () => { await sql("update onetrue.payment_fees set active = true"); await pool.end(); });
 beforeEach(() => limpiarSimuladores());
 
 async function pedidoListo(opciones: { stock?: number; precio?: number } = {}) {

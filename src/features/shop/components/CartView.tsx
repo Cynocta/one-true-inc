@@ -16,7 +16,7 @@ import { useI18n } from "@/shared/providers/I18nProvider";
 import { skuInfo } from "@/features/shop/data/merch";
 import { DEPARTMENTS, productBySku } from "@/features/shop/data/shop";
 import { fmtMoney, href, tx } from "@/shared/lib/format";
-import { createShopOrder, sellable, usdTotal } from "../lib/api";
+import { createShopOrder, feeGross, sellable, usdTotal } from "../lib/api";
 import { PayPalPay } from "./PayPalPay";
 import { useTurnstile } from "@/features/checkout/lib/turnstile";
 import { demoShopOrder } from "../lib/demo";
@@ -101,6 +101,8 @@ export function CartView() {
     ? usdTotal(catalog, order.items.filter((i) => i.sku).map((i) => ({ sku: i.sku as string, qty: i.qty })), order.shipping_method, order.shipping_cop ?? 0)
     : null, [catalog, order]);
   const paypalOn = !!catalog?.paypal && usd !== null;
+  // Wompi: total + tarifa de pago, en pesos enteros (la cifra final la fija el servidor al abrir el pago)
+  const wompiTotal = order ? feeGross(catalog?.fees?.wompi, order.total_cop * 100, 100) / 100 : 0;
 
   const methods = catalog?.shipping ?? [];
   const method = methods.find((m) => m.code === ship.method) ?? methods[0];
@@ -242,18 +244,22 @@ export function CartView() {
                       <p className={s.optTag}>{c.wompiTag}</p>
                       <div className={s.optHead}>
                         <h3>Wompi</h3>
-                        <b>{fmtMoney(order.total_cop)}</b>
+                        <b>{fmtMoney(wompiTotal)}</b>
                       </div>
+                      <dl className={s.optBreak}>
+                        <div><dt>{c.orderLine}</dt><dd>{fmtMoney(order.total_cop)}</dd></div>
+                        <div><dt>{c.feeLine}</dt><dd>{fmtMoney(wompiTotal - order.total_cop)}</dd></div>
+                      </dl>
                       <p className={s.optNote}>{c.wompiNote}</p>
                       <button type="button" className={`btn btn-red ${s.optBtn}`} onClick={pay} disabled={paying} aria-busy={paying}>
-                        {paying ? c.paying : c.wompiPay}
+                        {paying ? c.paying : <>{c.payWith} <span className={s.wompiMark} role="img" aria-label="Wompi" /></>}
                       </button>
                       <div className={s.optMsgs}>{payError && <p className={s.optError} role="alert">{payError}</p>}</div>
                     </article>
 
                     {paypalOn && (
                       <PayPalPay
-                        orderId={order.id} clientId={catalog!.paypal!.clientId} usdCents={usd!} lang={lang} c={c}
+                        orderId={order.id} clientId={catalog!.paypal!.clientId} usdCents={usd!} fee={catalog?.fees?.paypal} lang={lang} c={c}
                         onPaid={() => {
                           cart.clear(); pendingOrder.clear();
                           window.location.assign(`${href(lang, "tienda/pedido")}?orden=${order.id}`);
@@ -262,7 +268,7 @@ export function CartView() {
                       />
                     )}
                   </div>
-                  <p className={s.paySecure}>{paypalOn ? c.secureBoth : c.secure}</p>
+                  <p className={s.paySecure}>{c.feeNote} {paypalOn ? c.secureBoth : c.secure}</p>
                 </>
               )}
             </section>
@@ -378,6 +384,7 @@ export function CartView() {
               <span>{c.total}</span>
               <b>{fmtMoney(live && order ? order.total_cop : total)}</b>
             </div>
+            {CHECKOUT_LIVE && <p className={s.sumFee}>{c.feeLater}</p>}
           </div>
         </aside>
       </div>

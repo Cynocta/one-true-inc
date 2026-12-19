@@ -24,5 +24,5 @@ base 0013
 base 0014
 base 0016
 
-# 0015 (PayPal y varias monedas) y 0017 (PayPal) se aplican solas en pruebas desde 2026-12-19.
+# 0015 (PayPal y varias monedas), 0017 (PayPal) y 0018 (tarifa de pago) se aplican solas en pruebas desde 2026-12-19.
 # En producción (VPS) siguen sin aplicar.

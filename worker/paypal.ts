@@ -123,7 +123,7 @@ export async function paypalStart(req: Request, id: string, env: Env, dbError: D
 
   const r = await rpc(env, "paypal_start_payment", { p_id: id });
   if (!r.ok) return dbError(r, "paypal_start_payment");
-  const p = (await r.json()) as { reference: string; number: string; amount_minor: number; items_minor: number; shipping_minor: number; currency: string } | null;
+  const p = (await r.json()) as { reference: string; number: string; amount_minor: number; items_minor: number; shipping_minor: number; fee_minor?: number; currency: string } | null;
   if (!p) return json({ error: "not_found" }, 404);
 
   const usd = (cents: number) => (cents / 100).toFixed(2);
@@ -141,7 +141,12 @@ export async function paypalStart(req: Request, id: string, env: Env, dbError: D
           soft_descriptor: "ONETRUE",
           amount: {
             currency_code: "USD", value: usd(p.amount_minor),
-            breakdown: { item_total: { currency_code: "USD", value: usd(p.items_minor) }, shipping: { currency_code: "USD", value: usd(p.shipping_minor) } },
+            // La tarifa de pago va como "handling": el comprador la ve aparte también en PayPal
+            breakdown: {
+              item_total: { currency_code: "USD", value: usd(p.items_minor) },
+              shipping: { currency_code: "USD", value: usd(p.shipping_minor) },
+              ...(p.fee_minor ? { handling: { currency_code: "USD", value: usd(p.fee_minor) } } : {}),
+            },
           },
         }],
         // La dirección ya la tenemos del formulario: PayPal no pide otra
@@ -156,7 +161,7 @@ export async function paypalStart(req: Request, id: string, env: Env, dbError: D
 
   const a = await rpc(env, "paypal_attach_order", { p_reference: p.reference, p_paypal_order: order.id });
   if (!a.ok) return dbError(a, "paypal_attach_order");
-  return json({ id: order.id, reference: p.reference, amountMinor: p.amount_minor, currency: "USD" });
+  return json({ id: order.id, reference: p.reference, amountMinor: p.amount_minor, feeMinor: p.fee_minor ?? 0, currency: "USD" });
 }
 
 /* ---------- POST /api/orders/:id/paypal/capture ---------- */

@@ -1,3 +1,4 @@
+import { fmtMoney } from "@/shared/lib/format";
 /** Cliente de la API de la tienda (worker/index.ts → shop_catalog / shop_create_order). */
 import { call, postOnce, type ServerOrder } from "@/features/checkout/lib/api";
 import type { L10n } from "@/shared/types";
@@ -21,6 +22,8 @@ export interface Catalog {
   hold_minutes: number;
   /** Botón de PayPal: client id público; null = PayPal apagado */
   paypal?: { clientId: string } | null;
+  /** Tarifa de pago por pasarela (la paga el comprador y se muestra antes de pagar) */
+  fees?: Partial<Record<"wompi" | "paypal", PaymentFee>>;
 }
 
 export interface ShopOrderRequest {
@@ -67,3 +70,9 @@ export function usdTotal(catalog: Catalog | null, lines: { sku: string; qty: num
 }
 
 export const fmtUsd = (cents: number) => `US$ ${(cents / 100).toFixed(2)}`;
+/** Monto en centavos de su moneda (COP sin decimales, USD con dos) */
+export const fmtMinor = (minor: number, currency: string = "COP") =>
+  currency === "USD" ? fmtUsd(minor) : fmtMoney(Math.round(minor / 100));
+
+import type { PaymentFee } from "./fees";
+export { feeGross, type PaymentFee } from "./fees";

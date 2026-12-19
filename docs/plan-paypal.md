@@ -5,6 +5,25 @@ carrito, 20 pruebas de integración con PayPal simulado). Faltan los precios rea
 internacional (One True) y la cuenta PayPal Business de One True para producción. En pruebas se usan
 precios de ejemplo (`supabase/pruebas/precios-usd-ejemplo.sql`).
 
+### Tarifa de pago a cargo del comprador (0018)
+
+One True no asume la comisión de las pasarelas: cada tarjeta del carrito muestra **pedido + tarifa de
+pago = total** antes del botón (Ley 1480: precio total informado antes de pagar). La tarifa se calcula
+para que, después de la comisión, llegue el valor completo del pedido:
+`total = (neto + fijo·(1+IVA)) / (1 − %·(1+IVA))`, redondeado hacia arriba (pesos enteros en Wompi).
+
+- Tasas en `onetrue.payment_fees` (no en el código). Valores de referencia, **por confirmar con cada contrato**:
+  Wompi 2,65 % + $700 + IVA 19 %; PayPal 5,4 % + 0,30 USD. Cambiarlas:
+  `update onetrue.payment_fees set pct = 2.65, fixed_minor = 70000, tax_pct = 19 where provider = 'wompi';`
+  (`fixed_minor` en centavos: $700 = 70000; 0,30 USD = 30). `active = false` apaga la tarifa.
+- Cada intento congela el total con tarifa (`payment_refs.amount_minor` y `fee_minor`); Wompi firma y
+  confirma contra ese monto. Pagar sin la tarifa deja el pedido en revisión (`payment.amount_mismatch`).
+- En PayPal la tarifa viaja como `handling` en el desglose de la orden: el comprador la ve también allá.
+- Pantalla de resultado y correo de confirmación: Pedido · Tarifa de pago · Total pagado.
+- Boletas (cuando entren): sin tarifa por ahora; `checkout_start_payment` solo la aplica a la tienda.
+- **Pendiente One True**: confirmar tasas reales, revisar con su abogado/contador (la tarifa es parte
+  del ingreso: factura electrónica e IVA) y agregarla a los términos de compra.
+
 ### Cómo quedó (resumen)
 
 - El pedido sigue en pesos. Al elegir PayPal, `paypal_start_payment` congela el monto en USD en el
