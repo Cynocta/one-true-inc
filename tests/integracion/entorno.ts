@@ -23,6 +23,9 @@ export const SECRETS = {
   // whsec_ + base64 de 24 bytes
   RESEND_WEBHOOK_SECRET: "whsec_" + Buffer.from("onetrue-ci-resend-secret").toString("base64"),
   ADMIN_SESSION_SECRET: Buffer.from("onetrue-ci-admin-session-secret!").toString("base64"),
+  PAYPAL_CLIENT_ID: "ci-paypal-client",
+  PAYPAL_CLIENT_SECRET: "ci-paypal-secret",
+  PAYPAL_WEBHOOK_ID: "WH-CI",
 };
 
 /** Variables que recibe el Worker en `wrangler dev` (reemplazan las de wrangler.jsonc). */
@@ -31,6 +34,7 @@ export const WORKER_VARS: Record<string, string> = {
   SUPABASE_SECRET_KEY,
   SUPABASE_PUBLISHABLE_KEY,
   WOMPI_API_URL: `${MOCK}/wompi`,
+  PAYPAL_API_URL: `${MOCK}/paypal`,
   ...SECRETS,
   ALERT_ENV: "ci",
   ALERT_TELEGRAM_API: `${MOCK}/telegram`,

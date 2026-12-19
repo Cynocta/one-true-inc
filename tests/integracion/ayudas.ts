@@ -52,7 +52,7 @@ export function crearPedido(items: { sku: string; qty: number }[], opciones: { i
 }
 
 /** Producto de prueba propio (no toca el catálogo real). Devuelve el sku. */
-export async function productoDePrueba(opciones: { stock?: number | null; preventa?: number | null; precio?: number } = {}) {
+export async function productoDePrueba(opciones: { stock?: number | null; preventa?: number | null; precio?: number; usd?: number | null } = {}) {
   const code = `CI${randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
   const preventa = opciones.preventa !== undefined && opciones.preventa !== null;
   const [p] = await sql<{ id: string }>(
@@ -62,8 +62,8 @@ export async function productoDePrueba(opciones: { stock?: number | null; preven
   );
   const sku = `${code}-NEG-M`;
   await sql(
-    `insert into onetrue.product_variants (product_id, sku, color, size, price_cop, stock) values ($1, $2, 'negro', 'M', $3, $4)`,
-    [p.id, sku, opciones.precio ?? 100000, preventa ? null : (opciones.stock ?? 10)],
+    `insert into onetrue.product_variants (product_id, sku, color, size, price_cop, stock, price_usd_cents) values ($1, $2, 'negro', 'M', $3, $4, $5)`,
+    [p.id, sku, opciones.precio ?? 100000, preventa ? null : (opciones.stock ?? 10), opciones.usd ?? null],
   );
   return sku;
 }
@@ -110,6 +110,34 @@ export function eventoWompi(tx: Record<string, unknown>, opciones: { secreto?: s
 
 export function enviarWebhook(evento: unknown) {
   return api("/api/wompi/webhook", { method: "POST", body: JSON.stringify(evento) });
+}
+
+/* ---------- PayPal simulado ---------- */
+
+export const iniciarPayPal = (orderId: string) => api(`/api/orders/${orderId}/paypal`, { method: "POST", body: "{}" });
+export const capturarPayPal = (orderId: string, paypalOrderId: string) =>
+  api(`/api/orders/${orderId}/paypal/capture`, { method: "POST", body: JSON.stringify({ paypalOrderId }) });
+
+/** El comprador aprueba en la ventana de PayPal; `resultado` es lo que pasará al capturar. */
+export async function paypalAprueba(id: string, resultado = "COMPLETED", valor?: string) {
+  await fetch(`${MOCK}/__control/paypal/aprobar`, { method: "POST", body: JSON.stringify({ id, resultado, valor }) });
+}
+export async function paypalCambiaCaptura(id: string, status: string) {
+  await fetch(`${MOCK}/__control/paypal/captura`, { method: "POST", body: JSON.stringify({ id, status }) });
+}
+export async function paypalOrden(id: string): Promise<any> {
+  return (await fetch(`${MOCK}/__control/paypal/orden/${id}`)).json();
+}
+/** Webhook de PayPal; la firma la "verifica" el simulador (transmission_sig = firma-valida). */
+export function webhookPayPal(evento: unknown, firma = "firma-valida") {
+  return api("/api/paypal/webhook", {
+    method: "POST",
+    body: JSON.stringify(evento),
+    headers: {
+      "paypal-auth-algo": "SHA256withRSA", "paypal-cert-url": "https://api.sandbox.paypal.com/cert.pem",
+      "paypal-transmission-id": randomUUID(), "paypal-transmission-sig": firma, "paypal-transmission-time": new Date().toISOString(),
+    },
+  });
 }
 
 export async function registro(): Promise<{ correos: any[]; alertas: any[] }> {

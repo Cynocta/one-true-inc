@@ -1,8 +1,28 @@
 # Plan: PayPal (compradores internacionales)
 
-Estado (2026-12-10): **esquema preparado, sin código de PayPal.** PayPal entra **después** de que la tienda
-esté en producción con Wompi (la primera entrega es la tienda, contrato v4). Este documento fija las
-decisiones que serían caras de cambiar con ventas reales encima.
+Estado (2026-12-19): **integración en sandbox hecha** (migración 0017, `worker/paypal.ts`, botón en el
+carrito, 20 pruebas de integración con PayPal simulado). Faltan los precios reales en USD y el envío
+internacional (One True) y la cuenta PayPal Business de One True para producción. En pruebas se usan
+precios de ejemplo (`supabase/pruebas/precios-usd-ejemplo.sql`).
+
+### Cómo quedó (resumen)
+
+- El pedido sigue en pesos. Al elegir PayPal, `paypal_start_payment` congela el monto en USD en el
+  intento (`payment_refs.amount_minor`) con `price_usd_cents` de cada talla y del envío (envío gratis en
+  pesos = gratis en dólares). Sin precio USD en alguna talla o en el envío → no se ofrece PayPal (409
+  `usd_unavailable`).
+- Wompi y PayPal comparten la lógica de pedido (`onetrue.payment_apply`): pagado, doble pago, pago tardío,
+  stock, anulación. La captura se compara contra el monto congelado.
+- Captura en el servidor (`POST /api/orders/:id/paypal/capture`), idempotente (`PayPal-Request-Id`).
+  Tarjeta rechazada dentro de PayPal → 402 y el botón se reabre (`actions.restart()`).
+- Webhook `POST /api/paypal/webhook`: firma verificada con la API de PayPal; no se le cree al cuerpo, se
+  consulta la captura. REFUNDED = como una anulación de Wompi (devuelve el pedido si no salió);
+  REVERSED (contracargo) y PARTIALLY_REFUNDED = pedido en revisión + alerta `payment.chargeback`.
+- Conciliación en el cron: órdenes aprobadas y nunca capturadas (cerró la página) se capturan; las
+  capturadas sin registrar se aplican.
+- Alertas nuevas: `webhook.paypal_bad_signature`, `payment.chargeback`, `api.paypal_down`.
+- Por decidir más adelante: `amount_cop` de un pago en USD guarda el total del pedido en pesos (no hay
+  tasa); el panel muestra el pago con su moneda y monto reales en `currency` / `amount_minor`.
 
 Relacionado: [plan-pagos-wompi.md](plan-pagos-wompi.md) (etapa 7), migración
 `supabase/migrations/0015_pagos_proveedores.sql`.
@@ -96,11 +116,11 @@ Pruebas usa la cuenta **sandbox** de PayPal Developer; producción la cuenta de 
 
 ## 7. Etapas
 
-1. [x] Esquema multi-proveedor y moneda (0015). Falta aplicarla en pruebas y producción.
+1. [x] Esquema multi-proveedor y moneda (0015). Se aplica sola en pruebas; falta producción.
 2. [ ] One True confirma precios USD, envío internacional y alcance (merch, boletas).
-3. [ ] Cuenta PayPal Business de One True + app en PayPal Developer (sandbox y live).
-4. [ ] Migración de precios USD + `paypal_confirm_capture` + conciliación PayPal.
-5. [ ] Worker: crear orden, capturar, webhook verificado, alertas.
-6. [ ] Front: selector de moneda/medio y botón de PayPal en el carrito (Mateo).
-7. [ ] Pruebas en sandbox de punta a punta (aprobado, rechazado, contracargo, webhook perdido).
+3. [ ] Cuenta PayPal Business de One True + app en PayPal Developer (live). Sandbox: ya hay app.
+4. [x] Migración de precios USD + `paypal_confirm_capture` + conciliación PayPal (0017).
+5. [x] Worker: crear orden, capturar, webhook verificado, alertas (`worker/paypal.ts`).
+6. [x] Front: botón de PayPal en el carrito, debajo de Wompi, con el total en USD.
+7. [ ] Pruebas en sandbox de punta a punta en pruebas.onetrueinc.com (simuladas ya: `tests/integracion/paypal.test.ts`).
 8. [ ] Producción con llaves live, primer pago real pequeño y reembolso.

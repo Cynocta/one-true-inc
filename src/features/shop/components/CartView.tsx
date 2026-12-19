@@ -16,7 +16,8 @@ import { useI18n } from "@/shared/providers/I18nProvider";
 import { skuInfo } from "@/features/shop/data/merch";
 import { DEPARTMENTS, productBySku } from "@/features/shop/data/shop";
 import { fmtMoney, href, tx } from "@/shared/lib/format";
-import { createShopOrder, sellable } from "../lib/api";
+import { createShopOrder, sellable, usdTotal } from "../lib/api";
+import { PayPalPay } from "./PayPalPay";
 import { useTurnstile } from "@/features/checkout/lib/turnstile";
 import { demoShopOrder } from "../lib/demo";
 import { CART_MAX_QTY, cart, useCart } from "../lib/cart";
@@ -91,6 +92,11 @@ export function CartView() {
       setPaying(false);
     }
   };
+
+  // Total en dólares para PayPal, con las tallas del pedido ya creado (null = sin PayPal)
+  const usd = useMemo(() => order
+    ? usdTotal(catalog, order.items.filter((i) => i.sku).map((i) => ({ sku: i.sku as string, qty: i.qty })), order.shipping_method, order.shipping_cop ?? 0)
+    : null, [catalog, order]);
 
   const methods = catalog?.shipping ?? [];
   const method = methods.find((m) => m.code === ship.method) ?? methods[0];
@@ -232,6 +238,19 @@ export function CartView() {
                 )}
               </div>
               {!expired && <p className="muted small" style={{ textAlign: "right", marginTop: 12 }}>{c.secure}</p>}
+              {!expired && catalog?.paypal && usd !== null && (
+                <PayPalPay
+                  orderId={order.id} clientId={catalog.paypal.clientId} usdCents={usd} lang={lang} c={c}
+                  onPaid={() => {
+                    cart.clear(); pendingOrder.clear();
+                    window.location.assign(`${href(lang, "tienda/pedido")}?orden=${order.id}`);
+                  }}
+                  onError={(msg, code) => {
+                    setApiError(msg);
+                    if (code === "expired" || code === "attempts") { setOrder(null); setEditing(true); pendingOrder.clear(); }
+                  }}
+                />
+              )}
             </section>
           ) : (
             <form onSubmit={submit} noValidate>

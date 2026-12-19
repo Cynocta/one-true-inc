@@ -20,6 +20,7 @@
     "SUPABASE_URL": "https://rtaflovadzoanspemxbh.supabase.co",
     // Wompi sandbox. La llave pública (pub_test_…) se agrega aquí cuando la tengamos; vacía = pagos apagados.
     "WOMPI_API_URL": "https://sandbox.wompi.co/v1",
+    "PAYPAL_API_URL": "https://api-m.sandbox.paypal.com",
     "WOMPI_PUBLIC_KEY": "pub_test_WryonYN1aF4GJIgtyUCTE8DFpCd6fYud",
     // Llave publicable de Supabase (sb_publishable_… o la anon del VPS): la usa el login del panel.
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_OIDRw7tzCsJ7Pb1GJmTX5Q_s17ouz4F",
@@ -37,6 +38,7 @@
   // Secretos (npx wrangler secret put NOMBRE): SUPABASE_SECRET_KEY (obligatorio para /api/*),
   // WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET, ALERT_TELEGRAM_TOKEN, ALERT_TELEGRAM_CHAT,
   // ADMIN_SESSION_SECRET (panel; 32 bytes aleatorios en base64), WOMPI_PRIVATE_KEY (conciliación),
+  // PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_WEBHOOK_ID (sandbox; worker/paypal.ts),
   // RESEND_API_KEY (correos). Ver docs/entorno-desarrollo.md.
   // Opcional: ALERT_HEARTBEAT_URL (latido para Uptime Kuma).
   // Cola de webhooks de Wompi fuera del VPS (worker/outbox.ts, tabla en worker/outbox.sql).

@@ -43,6 +43,7 @@ import { clean, json, rpc, sha256 } from "./lib";
 import { afterPayment, retryMails } from "./mail";
 import { resendWebhook } from "./resend";
 import { dbAlertCode, notify, notifyPaymentAlerts, supabaseHeaders } from "./ops";
+import { paypalCapture, paypalReady, paypalStart, paypalWebhook, reconcilePayPal } from "./paypal";
 import { confirmFromOutbox, markApplied, replayPending, save as saveEvent, stuckCount, type WompiTx } from "./outbox";
 
 declare global {
@@ -70,6 +71,7 @@ const DB_ERRORS: Record<string, number> = {
   addon: 422, unit_taken: 409, sold_out: 409, addon_sold_out: 409, rate: 429,
   items: 422, sku: 422, shipping: 422, address: 422, out_of_stock: 409, preorder_full: 409,
   already_paid: 409, expired: 410, amount: 422, attempts: 429, reference: 404, tx: 422, idempotency: 422,
+  usd_unavailable: 409,
 };
 const TX_RE = /^[0-9A-Za-z-]{5,64}$/;
 const SKU_RE = /^[A-Z0-9-]{2,40}$/;
@@ -112,6 +114,10 @@ async function route(req: Request, url: URL, env: Env, ctx: ExecutionContext): P
       if (req.method !== "POST") return json({ error: "method" }, 405);
       return wompiWebhook(req, env);
     }
+    if (path === "/api/paypal/webhook") {
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      return paypalWebhook(req, env);
+    }
     if (path === "/api/availability") {
       if (req.method !== "GET") return json({ error: "method" }, 405);
       return cached(url, ctx, () => availability(url, env));
@@ -127,6 +133,12 @@ async function route(req: Request, url: URL, env: Env, ctx: ExecutionContext): P
     if (path === "/api/shop/orders") {
       if (req.method !== "POST") return json({ error: "method" }, 405);
       return createShopOrder(req, env);
+    }
+    const ppPay = path.match(/^\/api\/orders\/([^/]+)\/paypal(\/capture)?$/);
+    if (ppPay) {
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      const onDb = (r: Response, fn: string) => dbError(env, r, fn);
+      return ppPay[2] ? paypalCapture(req, ppPay[1], env, onDb) : paypalStart(req, ppPay[1], env, onDb);
     }
     const pay = path.match(/^\/api\/orders\/([^/]+)\/pay$/);
     if (pay) {
@@ -276,6 +288,7 @@ async function cron(env: Env): Promise<void> {
 
     // Conciliación: pedidos con intento de pago cuyo resultado no llegó por webhook
     await reconcile(env);
+    await reconcilePayPal(env);
 
     // Correos que fallaron o quedaron colgados
     await retryMails(env);
@@ -299,7 +312,7 @@ async function health(env: Env): Promise<Response> {
       db = r.ok;
     }
   } catch { db = false; }
-  return json({ ok: db, db, payments: !!(env.WOMPI_PUBLIC_KEY && env.WOMPI_INTEGRITY_SECRET), webhook: !!env.WOMPI_EVENTS_SECRET, ms: Date.now() - started }, db ? 200 : 503);
+  return json({ ok: db, db, payments: !!(env.WOMPI_PUBLIC_KEY && env.WOMPI_INTEGRITY_SECRET), webhook: !!env.WOMPI_EVENTS_SECRET, paypal: paypalReady(env), ms: Date.now() - started }, db ? 200 : 503);
 }
 
 /* ---------- Webhook de Wompi ---------- */
@@ -506,8 +519,10 @@ async function shopCatalog(env: Env): Promise<Response> {
   if (!env.SUPABASE_SECRET_KEY) return json({ error: "config" }, 503);
   const r = await rpc(env, "shop_catalog", {});
   if (!r.ok) return dbError(env, r, "shop_catalog");
-  // Caché corta: tallas agotadas al segundo no hacen falta (el pedido lo valida Postgres)
-  return json(await r.json(), 200, "public, max-age=10");
+  // Caché corta: tallas agotadas al segundo no hacen falta (el pedido lo valida Postgres).
+  // paypal: client id para el botón del navegador (es público); null = PayPal apagado
+  const catalog = (await r.json()) as Record<string, unknown>;
+  return json({ ...catalog, paypal: paypalReady(env) ? { clientId: env.PAYPAL_CLIENT_ID } : null }, 200, "public, max-age=10");
 }
 
 async function createShopOrder(req: Request, env: Env): Promise<Response> {

@@ -25,3 +25,14 @@
   .line img { width: 64px; height: 64px; }
   .line > :nth-child(3), .line > :nth-child(4) { grid-column: 2; justify-self: start; text-align: left; }
 }
+
+/* ---------- PayPal (segundo medio de pago, en dólares) ---------- */
+.paypal { display: grid; gap: 10px; margin-top: 28px; justify-items: end; }
+.paypalOr { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; color: var(--mid); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.paypalOr::before { content: ""; flex: 1; border-top: 1px solid var(--gray-2); }
+.paypalNote { margin: 0; color: var(--mid); font-size: 14px; }
+.paypalNote b { color: var(--black); }
+/* Alto reservado para el botón del SDK: la página no salta cuando aparece */
+.paypalBtn { width: min(100%, 320px); min-height: 48px; opacity: 0; transition: opacity .2s ease-out; }
+.paypalBtn[data-ready="true"] { opacity: 1; }
+@media (max-width: 560px) { .paypal { justify-items: stretch; } .paypalBtn { width: 100%; } }
