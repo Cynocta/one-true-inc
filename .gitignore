@@ -14,3 +14,6 @@ tests/.tmp
 tests/supabase/supabase/.temp
 tests/supabase/supabase/.branches
 supabase/.temp
+
+# Fotos originales de la página social (894 MB): no van al repo, se optimizan a public/
+docs/fotos razon social/
