@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { useEffect, useId, type ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, motion, useDragControls } from "framer-motion";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import s from "./admin.module.css";
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
@@ -53,20 +53,38 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
   );
 }
 
+/** Panel de detalle: a la derecha en escritorio; en celular sube desde abajo como una hoja que se cierra jalándola hacia abajo */
 export function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const [sheet, setSheet] = useState(false);
+  const drag = useDragControls();
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 960px)");
+    const on = () => setSheet(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [open, onClose]);
+  const off = sheet ? { y: "100%" } : { x: "100%" };
+  const on = sheet ? { y: 0 } : { x: 0 };
   return (
     <AnimatePresence>
       {open && (
         <>
           <motion.div className={s.scrim} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.aside className={s.drawer} initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ duration: 0.4, ease: EASE }} role="dialog" aria-label={title}>
-            <header className={s.drawerHead}><h3>{title}</h3><button onClick={onClose} aria-label="Cerrar">✕</button></header>
+          <motion.aside
+            className={s.drawer} initial={off} animate={on} exit={off} transition={{ duration: 0.4, ease: EASE }} role="dialog" aria-label={title}
+            drag={sheet ? "y" : false} dragControls={drag} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
+            onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose(); }}
+          >
+            <header className={s.drawerHead} onPointerDown={(e) => { if (sheet && !(e.target as HTMLElement).closest("button")) drag.start(e); }}>
+              <h3>{title}</h3><button onClick={onClose} aria-label="Cerrar">✕</button>
+            </header>
             <div className={s.drawerBody}>{children}</div>
           </motion.aside>
         </>

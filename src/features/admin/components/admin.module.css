@@ -452,8 +452,10 @@ a.navItem { text-decoration: none; }
   .toast { max-width: none; }
 
   /* Paneles laterales (detalle de pedido, etc.): pantalla completa */
-  .drawer { width: 100vw; border-left: 0; }
-  .drawerHead { padding-top: calc(14px + env(safe-area-inset-top)); }
+  /* Hoja inferior: sube desde abajo, deja ver la pantalla detrás y se cierra jalando la barrita */
+  .drawer { top: auto; left: 0; right: 0; width: 100vw; height: 92dvh; border-radius: 20px 20px 0 0; box-shadow: 0 -20px 60px rgba(0, 0, 0, .55); }
+  .drawerHead { position: relative; padding: 24px 18px 12px; cursor: grab; touch-action: none; }
+  .drawerHead::before { content: ""; position: absolute; top: 9px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 999px; background: var(--base); }
   .drawerHead button { width: 44px; height: 44px; }
   .drawerBody { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
 }
@@ -515,3 +517,22 @@ a.navItem { text-decoration: none; }
 .formGrid select { height: 40px; width: 100%; background: var(--surface-2); color: var(--ink); border: 1px solid transparent; border-radius: var(--r-sm); padding: 0 10px; font: 500 14px/1 var(--font-body); }
 .scanForm input::placeholder { letter-spacing: .04em; font-size: 13px; font-weight: 600; }
 @media (max-width: 640px) { .formGrid select { height: 46px; font-size: 16px; } }
+
+/* ==========================================================================
+   Sensación de app (celular): respuesta al toque, sin selección de texto en los controles
+   ========================================================================== */
+@media (max-width: 960px) {
+  .app { -webkit-touch-callout: none; }
+  .appbar, .tabbar, .nav, .sideFoot, .range, .tinyBtn, .ghostBtn, .installBtn, .toast { -webkit-user-select: none; user-select: none; }
+  .tab, .navItem, .appbarBtn, .tinyBtn, .ghostBtn, .installBtn, .range button, .drawerHead button { transition: transform .12s ease, background .2s, color .2s; }
+  .tab:active, .navItem:active, .appbarBtn:active, .tinyBtn:active, .ghostBtn:active, .installBtn:active, .range button:active { transform: scale(.95); }
+  .tab:active svg { transform: scale(.88); }
+  .tab svg { transition: transform .15s ease; }
+  .cards tr { transition: transform .12s ease, background .2s; }
+  .clickRows .cards tr:active, .clickRows tbody tr:active { transform: scale(.985); }
+}
+
+/* Ya instalada como app: sin atajos propios de una página web */
+@media (display-mode: standalone) {
+  .backSite { display: none; }
+}
