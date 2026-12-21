@@ -8,6 +8,7 @@ export const en: Dict = {
   "nav.tickets": "Tickets",
   "nav.contact": "Contact",
   "nav.story": "Our story",
+  "nav.social": "Social purpose",
   "nav.shop": "Shop",
   "nav.cart": "Cart",
   "promo.presale": "Presale: 2nd anniversary tee",

@@ -15,6 +15,7 @@ export function Footer({ lang }: { lang: Lang }) {
     ["rankings", t("nav.rankings")],
     ["peleadores", t("nav.fighters")],
     ["noticias", t("nav.news")],
+    ["sentido-social", t("nav.social")],
     ["boletas", t("nav.tickets")],
   ];
   return (

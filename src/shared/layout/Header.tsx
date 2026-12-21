@@ -21,6 +21,7 @@ const ALL_LEFT: { path: string; key: DictKey; promo?: boolean }[] = [
   { path: "rankings", key: "nav.rankings" },
   { path: "peleadores", key: "nav.fighters" },
   { path: "noticias", key: "nav.news" },
+  { path: "sentido-social", key: "nav.social" },
   ...(PRESALE_ACTIVE ? [{ path: "historia", key: "nav.story" as DictKey, promo: true }] : []),
 ];
 const ALL_RIGHT: { path: string; key: DictKey }[] = [

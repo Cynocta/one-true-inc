@@ -11,7 +11,7 @@ export const dynamic = "force-static";
 
 /** Páginas públicas (no incluye carrito, checkout, resultado de pago ni panel: esas llevan noindex). */
 const ALL_PATHS = [
-  "", "eventos", "peleadores", "rankings", "noticias", "boletas", "tienda", "historia", "contacto",
+  "", "eventos", "peleadores", "rankings", "noticias", "boletas", "tienda", "historia", "sentido-social", "contacto",
   ...EVENTS.map((e) => `eventos/${e.slug}`),
   ...FIGHTERS.map((f) => `peleadores/${f.slug}`),
   ...NEWS.map((n) => `noticias/${n.slug}`),
